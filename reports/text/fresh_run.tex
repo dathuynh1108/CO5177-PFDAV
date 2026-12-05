@@ -23,7 +23,7 @@ Bảy bài có nội dung rỗng vẫn có tiêu đề hợp lệ và được g
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{figures/eda.png}
-\caption[Phân bố chuyên mục và độ dài nội dung]{Số bài theo chuyên mục trước và sau làm sạch (trái) và tỷ lệ của từng khoảng độ dài nội dung trên 207.375 bài hợp lệ (phải). Khoảng độ dài đếm đơn vị phân cách bằng khoảng trắng. Có 176.072 bài (84,9\%) có nội dung vượt 300 đơn vị.}
+\caption[Phân bố chuyên mục và độ dài nội dung]{Số bài theo chuyên mục trước và sau làm sạch (trái) và tỷ lệ của từng khoảng độ dài nội dung trên 207.375 bài hợp lệ (phải). Khoảng độ dài đếm đơn vị phân cách bằng khoảng trắng. Phần nội dung của 176.072 bài (84,9\%) được rút gọn.}
 \label{fig:text-eda}
 \end{figure}
 
@@ -69,20 +69,20 @@ Sau mỗi epoch, mô hình được đánh giá trên validation. Checkpoint có
 \begin{table}[htbp]\centering
 \begin{tabularx}{\textwidth}{rXXX}\toprule
 Epoch & Train loss & Accuracy validation & Macro-F1 validation\\\midrule
-1 & 0,6434 & 89,49\% & 0,8847 \\
-2 & 0,2853 & 90,21\% & 0,8934 \\
-3 & 0,1922 & 91,18\% & 0,9039 \\
-4 & 0,1299 & 91,11\% & 0,9040 \\
-5 & 0,0874 & 91,48\% & 0,9081 \\
-6 & 0,0574 & 91,54\% & 0,9079 \\
-7 & 0,0378 & 91,66\% & 0,9095 \\
+1 & 0,6433 & 89,49\% & 0,8846 \\
+2 & 0,2843 & 90,16\% & 0,8921 \\
+3 & 0,1898 & 91,26\% & 0,9051 \\
+4 & 0,1279 & 91,34\% & 0,9066 \\
+5 & 0,0854 & 91,45\% & 0,9076 \\
+6 & 0,0567 & 91,52\% & 0,9086 \\
+7 & 0,0364 & 91,71\% & 0,9105 \\
 \bottomrule
 \end{tabularx}
 \caption{Loss và điểm validation sau từng epoch.}
 \label{tab:text-epochs}
 \end{table}
 
-Quá trình huấn luyện và đánh giá validation qua bảy epoch mất 37,75 phút. Train loss đi từ 0,6434 ở epoch đầu đến 0,0378 ở epoch cuối. Epoch 7 đạt macro-F1 validation cao nhất (0,9095). Chênh lệch macro-F1 validation giữa epoch được chọn và epoch đầu là 0,0247. Accuracy validation cao nhất ở epoch 7 (91,66\%).
+Quá trình huấn luyện và đánh giá validation qua bảy epoch mất 29,01 phút. Train loss đi từ 0,6433 ở epoch đầu đến 0,0364 ở epoch cuối. Epoch 7 đạt macro-F1 validation cao nhất (0,9105). Chênh lệch macro-F1 validation giữa epoch được chọn và epoch đầu là 0,0259. Accuracy validation cao nhất ở epoch 7 (91,71\%).
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{figures/training_curves.png}
@@ -90,24 +90,24 @@ Quá trình huấn luyện và đánh giá validation qua bảy epoch mất 37,7
 \end{figure}
 
 \section{Kết quả trên tập test}
-Checkpoint epoch 7 phân loại đúng 28.553 trên 31.106 bài test. Accuracy đạt 91,79\%, macro-F1 đạt 0,9107 và F1 có trọng số theo số mẫu đạt 0,9180.
+Checkpoint epoch 7 phân loại đúng 28.529 trên 31.106 bài test. Accuracy đạt 91,72\%, macro-F1 đạt 0,9095 và F1 có trọng số theo số mẫu đạt 0,9172.
 
 \begin{table}[htbp]\centering\small
 \begin{tabularx}{\textwidth}{Xrrrr}\toprule
 Chuyên mục & Số bài & Precision & Recall & F1\\\midrule
-Dân tộc -- Tôn giáo & 438 & 0,8037 & 0,8037 & 0,8037 \\
-Thị trường tiêu dùng & 1.347 & 0,8310 & 0,8248 & 0,8279 \\
-Đời sống & 1.827 & 0,8390 & 0,8440 & 0,8415 \\
-Thể thao & 1.848 & 0,9892 & 0,9876 & 0,9884 \\
-Ô tô -- Xe máy & 1.861 & 0,9693 & 0,9828 & 0,9760 \\
-Thế giới & 1.863 & 0,9692 & 0,9785 & 0,9738 \\
+Dân tộc -- Tôn giáo & 438 & 0,7991 & 0,7900 & 0,7945 \\
+Thị trường tiêu dùng & 1.347 & 0,8370 & 0,8233 & 0,8301 \\
+Đời sống & 1.827 & 0,8342 & 0,8429 & 0,8386 \\
+Thể thao & 1.848 & 0,9881 & 0,9886 & 0,9884 \\
+Ô tô -- Xe máy & 1.861 & 0,9672 & 0,9817 & 0,9744 \\
+Thế giới & 1.863 & 0,9697 & 0,9785 & 0,9741 \\
 \bottomrule
 \end{tabularx}
 \caption{Kết quả test ở ba chuyên mục có F1 thấp nhất và ba chuyên mục có F1 cao nhất.}
 \label{tab:text-classes}
 \end{table}
 
-Thể thao có F1 cao nhất (0,9884) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,8037). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (101 bài). Chiều ngược lại có 75 bài.
+Thể thao có F1 cao nhất (0,9884) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,7945). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (101 bài). Chiều ngược lại có 76 bài.
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{figures/test_confusion_and_class_f1.png}
@@ -122,18 +122,17 @@ Bảng dưới trích một bài từ mỗi hướng trong ba hướng nhầm xu
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X*{2}{>{\raggedright\arraybackslash}p{2.45cm}}}\toprule
 Tiêu đề & Nhãn nguồn & Dự đoán\\\midrule
 Trùm giang hồ Mạnh 'gỗ' ở Thanh Hóa lĩnh án 10 năm tù & Pháp luật & Thời sự \\
-Mộc Châu - ‘Vành đai vàng sữa’ ở miền Bắc Việt Nam & Thị trường tiêu dùng & Kinh doanh \\
 Đề nghị truy tố Phó Đức Nam vì lừa đảo chiếm đoạt hơn 1.301 tỷ đồng & Thời sự & Pháp luật \\
+Chuyển tiền ra nước ngoài chỉ với ‘1 chạm’ & Thị trường tiêu dùng & Kinh doanh \\
 \bottomrule
 \end{tabularx}
 \caption{Ví dụ bài báo bị phân loại sai trong tập test.}
 \end{table}
 
-Hai tiêu đề về bản án và đề nghị truy tố đều nhắc đến diễn biến tố tụng. Một bài mang nhãn nguồn Pháp luật và bài còn lại mang nhãn Thời sự. Tiêu đề về vùng sữa gợi chủ đề sản xuất và kinh doanh, phù hợp với hướng nhầm từ Thị trường tiêu dùng sang Kinh doanh.
-
+Hai tiêu đề về bản án và đề nghị truy tố đều nhắc đến diễn biến tố tụng. Một bài mang nhãn nguồn Pháp luật và bài còn lại mang nhãn Thời sự. Tiêu đề về chuyển tiền đề cập một dịch vụ tài chính dành cho người tiêu dùng, gợi sự giao thoa giữa Thị trường tiêu dùng và Kinh doanh.
 
 \section{Kết luận và giới hạn}
-Fine-tuning PhoBERT Base v2 với đầu phân loại chuẩn cho kết quả 91,79\% accuracy và 0,9107 macro-F1 trên test. Các chuyên mục có F1 chênh lệch dù dùng chung mô hình và quy trình tiền xử lý. Thực nghiệm dùng một seed và một cách chia tập, nên chưa ước lượng được biến động giữa các lần chạy. Kiểm tra trùng dựa trên chuỗi văn bản và token đầu vào chưa bao quát các bài gần trùng về nội dung. Giới hạn 256 token bỏ một phần nội dung dài và việc loại chữ số có thể làm mất thông tin như năm, giá tiền hoặc tỷ số.
+Fine-tuning PhoBERT Base v2 với đầu phân loại chuẩn cho kết quả 91,72\% accuracy và 0,9095 macro-F1 trên test. Các chuyên mục có F1 chênh lệch dù dùng chung mô hình và quy trình tiền xử lý. Thực nghiệm dùng một seed và một cách chia tập, nên chưa ước lượng được biến động giữa các lần chạy. Kiểm tra trùng dựa trên chuỗi văn bản và token đầu vào chưa bao quát các bài gần trùng về nội dung. Giới hạn 256 token bỏ một phần nội dung dài và việc loại chữ số có thể làm mất thông tin như năm, giá tiền hoặc tỷ số.
 
 Phạm vi hỗ trợ AI được trình bày trong \href{https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/AI_USE_REPORT.md}{AI\_USE\_REPORT.md}.
 

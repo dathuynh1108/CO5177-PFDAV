@@ -10,7 +10,7 @@
 <p data-field="dataset">VietnamNet · 207,375 usable articles · 19 categories</p>
 <p data-field="description">All 207,375 usable articles are retained. Grouped splits contain 145,164 training, 31,105 validation and 31,106 held-out test articles. Articles with identical model inputs stay in the same partition.</p>
 <div data-resource="datasetUrl" data-label="Dataset source ↗"><a class="text-link" href="https://huggingface.co/datasets/dathuynh1108/vietnamnet-news">Dataset and public source URLs ↗</a></div>
-<figure class="experiment-figure"><a href="../reports/text/figures/eda.png"><img src="../reports/text/figures/eda.png" alt="Article counts by category and body lengths in ranges of whitespace-separated units." loading="lazy"></a><figcaption>Across the 207,375 usable articles, the median body has 608 whitespace-separated units. In total, 176,072 bodies (84.9%) exceed 300 units.</figcaption></figure></section>
+<figure class="experiment-figure"><a href="../reports/text/figures/eda.png"><img src="../reports/text/figures/eda.png" alt="Article counts by category and body lengths in ranges of whitespace-separated units." loading="lazy"></a><figcaption>Across the 207,375 usable articles, the median body has 608 whitespace-separated units. Before tokenization, 84.9% of article bodies were truncated (176,072 of 207,375).</figcaption></figure></section>
 <section class="detail-section" id="requirements"><h2>Dataset requirements</h2><div class="specs"><div class="spec"><strong>2,000+</strong><span>text samples</span></div><div class="spec"><strong>Vietnamese</strong><span>encouraged</span></div><div class="spec"><strong>Original</strong><span>collection encouraged</span></div></div><ul><li>At least <strong>2,000 text samples</strong>.</li><li>A <strong>Vietnamese-language dataset</strong> is encouraged for Vietnamese students.</li><li>Self-collected data, including a corpus obtained through crawling, is valued by the assignment brief.</li></ul><p class="source-note">Source: course assignment brief v4.0, section 4.3. Language and self-collection are encouraged, not mandatory.</p></section>
 <section class="detail-section" id="approach"><h2>Article preparation and fine-tuning</h2>
 <p>For bodies longer than 300 whitespace-separated units, the input retains the first 220 and last 80 units. PyVi then segments the combined headline and body into Vietnamese words. Before word segmentation, preprocessing normalizes case and removes punctuation and digits. Sequences longer than 254 subword tokens keep the first and last 127. Two special tokens bring the maximum length to 256.</p>
@@ -18,22 +18,22 @@
 <p>Hugging Face's <code>AutoModelForSequenceClassification</code> loads PhoBERT Base v2 with its standard 19-class head. The encoder and classification head are fine-tuned together for seven epochs using class-weighted cross-entropy. The checkpoint with the highest validation macro-F1 is evaluated on the held-out test set.</p>
 <figure class="experiment-figure"><a href="../reports/text/figures/training_curves.png"><img src="../reports/text/figures/training_curves.png" alt="Training loss and validation macro-F1 by epoch." loading="lazy"></a><figcaption>Training loss and validation macro-F1 across the seven epochs. The dashed line marks the selected checkpoint.</figcaption></figure></section>
 <section class="detail-section" id="results"><h2>Classification results</h2>
-<div class="results-scroll"><table class="rubric image-results"><caption>PhoBERT Base v2 on 31,106 held-out articles.</caption><thead><tr><th scope="col">Selected epoch</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th><th scope="col">Weighted F1</th></tr></thead><tbody><tr><th scope="row">7</th><td>91.79%</td><td>0.9107</td><td>0.9180</td></tr></tbody></table></div>
-<p>Validation macro-F1 reached 0.9095 at epoch 7, up from 0.8847 at epoch 1.</p>
+<div class="results-scroll"><table class="rubric image-results"><caption>PhoBERT Base v2 on 31,106 held-out articles.</caption><thead><tr><th scope="col">Selected epoch</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th><th scope="col">Weighted F1</th></tr></thead><tbody><tr><th scope="row">7</th><td>91.72%</td><td>0.9095</td><td>0.9172</td></tr></tbody></table></div>
+<p>Validation macro-F1 reached 0.9105 at epoch 7, up from 0.8846 at epoch 1.</p>
 <div class="small-links"><a class="text-link" href="../reports/text/notebook-evidence/metrics.json">Measured results ↗</a><a class="text-link" href="../reports/text/notebook-evidence/per_class_test.csv">Per-category metrics ↗</a></div>
 </section>
 <section class="detail-section" id="errors">
 <h2>Common classification errors</h2>
-<p>PhoBERT misclassified 2,553 of the 31,106 test articles. Its most frequent mistake was to label a Law article as Current Affairs. The reverse mistake also occurred, but less often.</p>
+<p>PhoBERT misclassified 2,577 of the 31,106 test articles. Its most frequent mistake was to label a Law article as Current Affairs. The reverse mistake also occurred, but less often.</p>
 <div class="results-scroll">
 <table class="rubric"><caption>Five most frequent errors on the test set. Each row counts one direction.</caption>
 <thead><tr><th scope="col">Dataset category</th><th scope="col">PhoBERT prediction</th><th scope="col">Articles</th></tr></thead>
 <tbody>
 <tr><th scope="row">Law</th><td>Current Affairs</td><td>101</td></tr>
-<tr><th scope="row">Current Affairs</th><td>Law</td><td>75</td></tr>
-<tr><th scope="row">Consumer Market</th><td>Business</td><td>75</td></tr>
-<tr><th scope="row">Lifestyle</th><td>Travel</td><td>73</td></tr>
-<tr><th scope="row">Travel</th><td>Lifestyle</td><td>64</td></tr>
+<tr><th scope="row">Current Affairs</th><td>Law</td><td>76</td></tr>
+<tr><th scope="row">Consumer Market</th><td>Business</td><td>74</td></tr>
+<tr><th scope="row">Lifestyle</th><td>Travel</td><td>69</td></tr>
+<tr><th scope="row">Travel</th><td>Lifestyle</td><td>66</td></tr>
 </tbody></table>
 </div>
 <h3>Law articles predicted as Current Affairs</h3>
@@ -43,8 +43,8 @@
 <li>Khởi tố hai giám đốc ở Ninh Bình tội trốn thuế</li>
 <li>Từ 1/3, bị cáo có thể kháng cáo trên môi trường số</li>
 </ul>
-<figure class="experiment-figure"><a href="../reports/text/figures/test_confusion_and_class_f1.png"><img src="../reports/text/figures/test_confusion_and_class_f1.png" alt="Row-normalized test confusion matrix alongside F1 scores for the 19 news categories." loading="lazy"></a><figcaption>Rows are dataset categories and columns are predictions. The matrix shows the share of each category. For Law, 101 of 1,776 test articles (5.7%) fall in the Current Affairs column. Sports has the highest F1 (0.9884) and Ethnicity and Religion the lowest (0.8037).</figcaption></figure>
+<figure class="experiment-figure"><a href="../reports/text/figures/test_confusion_and_class_f1.png"><img src="../reports/text/figures/test_confusion_and_class_f1.png" alt="Row-normalized test confusion matrix alongside F1 scores for the 19 news categories." loading="lazy"></a><figcaption>Rows are dataset categories and columns are predictions. The matrix shows the share of each category. For Law, 101 of 1,776 test articles (5.7%) fall in the Current Affairs column. Sports has the highest F1 (0.9884) and Ethnicity and Religion the lowest (0.7945).</figcaption></figure>
 </section>
 <section class="detail-section" id="deliverables"><h2>Notebook and report</h2><div class="deliverable-row"><div><strong>Notebook</strong><p>Corpus exploration, text preparation, PhoBERT fine-tuning, validation, test evaluation and plots.</p></div><div data-resource="notebook" data-label="Open notebook ↗"><a class="text-link" href="https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/text.ipynb">Open notebook ↗</a></div></div><div class="deliverable-row"><div><strong>PDF report</strong><p>Data preparation, the seven-epoch run, held-out test results and category-level errors.</p></div><div data-resource="report" data-label="Read report ↗"><a class="text-link" href="../reports/text/text.pdf">Read report ↗</a></div></div><div class="deliverable-row"><div><strong>Presentation video</strong></div><div data-resource="video" data-label="Watch presentation ↗"><span class="pending">Not yet published</span></div></div><div class="small-links"><a class="text-link" href="https://colab.research.google.com/github/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/text.ipynb">Open in Colab ↗</a></div></section>
 <section class="detail-section" id="team"><h2 data-group-name>CTG</h2><div class="detail-members"><div>Huỳnh Thành Đạt<small>2570161 · 50% contribution</small></div><div>Lương Minh Duy<small>2570083 · 50% contribution</small></div></div><div class="small-links"><a class="text-link" href="../index.html#team">Project members ↗</a><a class="text-link" href="../requirements.html">Full assignment brief ↗</a></div></section>
-</div></div><a class="next-assignment" href="image.html"><div><p>Next assignment · 03</p><h3>Image · CIFAR-100</h3></div><span aria-hidden="true">→</span></a></main><footer class="site-footer"><div class="container footer-inner"><a class="footer-brand" href="../index.html">PFDAV<span>.</span></a><p>CO5177 · Semester 261 · 2026–2027</p><a href="#main">Back to top ↑</a></div></footer></body></html>
+</div></div><a class="next-assignment" href="image.html"><div><p>Next assignment · 03</p><h3>Image · Food-101</h3></div><span aria-hidden="true">→</span></a></main><footer class="site-footer"><div class="container footer-inner"><a class="footer-brand" href="../index.html">PFDAV<span>.</span></a><p>CO5177 · Semester 261 · 2026–2027</p><a href="#main">Back to top ↑</a></div></footer></body></html>

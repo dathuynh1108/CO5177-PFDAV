@@ -1,14 +1,21 @@
 \documentclass[12pt,a4paper]{report}
 \input{../course-report.tex}
 \CourseReportHeader{CO5177 · Image}
-\newcommand{\resultfigure}[3]{\begin{figure}[htbp]\centering\includegraphics[width=#3\textwidth]{notebook-evidence/figures/#1.png}\caption{#2}\end{figure}}
-\hypersetup{pdftitle={CO5177 - Bao cao Image},pdfauthor={Huynh Thanh Dat; Luong Minh Duy}}
+\hypersetup{pdftitle={CO5177 - Bao cao Image},pdfauthor={Huynh Thanh Dat, Luong Minh Duy}}
+
+\newcommand{\resultfigure}[3]{%
+  \begin{figure}[htbp]
+  \centering
+  \includegraphics[width=#3\textwidth]{notebook-evidence/figures/#1.png}
+  \caption{#2}
+  \end{figure}%
+}
 
 \begin{document}
 \CourseCover{assets/hcmut-logo.png}
   {BÁO CÁO IMAGE}
   {CO5177 · Nền tảng lập trình cho phân tích và trực quan dữ liệu}
-  {Phân loại CIFAR-100 bằng ResNet18 và Swin-T}
+  {Phân loại món ăn trên Food-101 bằng ResNet18}
   {Nhóm CTG}
   {Huỳnh Thành Đạt & 2570161 · 50\%\\
    Lương Minh Duy & 2570083 · 50\%\\[0.5em]
@@ -16,151 +23,110 @@
   {tháng 12 năm 2026}
 
 \CourseAbstract{
-Thực nghiệm so sánh ResNet18 và Swin-T pretrained ImageNet ở ba mức fine-tuning trên CIFAR-100. Các ảnh trùng pixel chính xác được loại trước khi train. Mỗi cấu hình chạy 20 epoch với ba seed. Swin-T full đạt accuracy test cao nhất, $86{,}79\pm0{,}38$\%. So với ResNet18 full ở cùng seed, mức tăng là $8{,}03\pm0{,}28$ điểm phần trăm. Thời gian train gấp 1,48 lần và bộ nhớ GPU cấp phát cực đại gấp 5,09 lần.
+Thực nghiệm phân loại 101 món ăn trên toàn bộ dữ liệu Food-101. ResNet18 với trọng số ImageNet được huấn luyện ở hai chế độ: giữ cố định backbone hoặc cập nhật thêm tầng \code{layer4}. Cả hai cấu hình được chọn checkpoint trên validation và so sánh trên cùng tập test.
+
+Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại. Accuracy tăng 16,43 điểm phần trăm khi fine-tuning.
 }
 
 \CourseOverview{
-Dữ liệu & CIFAR-100, 100 lớp; ảnh gốc $32\times32$, đầu vào $96\times96$.\\
-Split & 44.976 train, 5.000 validation, 9.998 test sau loại ảnh trùng chính xác.\\
-Mô hình & ResNet18 và Swin-T pretrained; head-only, partial và full fine-tuning.\\
-Kết quả chính & Swin-T full đạt $86{,}79\pm0{,}38$\% accuracy và $0{,}8678\pm0{,}0039$ macro-F1.\\
-Chi phí & Swin-T full dùng 1,48 lần thời gian và 5,09 lần bộ nhớ GPU cấp phát cực đại của ResNet18 full.
+Dữ liệu & Food-101, 101.000 ảnh và 101 lớp.\\
+Tiền xử lý & Đọc ảnh RGB, tăng cường dữ liệu train, chuẩn hóa theo ImageNet và đưa ảnh về $224\times224$.\\
+Thực nghiệm & ResNet18 pretrained, chỉ học đầu phân loại hoặc học thêm \code{layer4}.\\
+Kết quả & Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại.\\
 }
-
 \CourseContents
 
 \chapter{Bài toán và dữ liệu}
-\section{Mục tiêu}
-Thực nghiệm khảo sát ảnh hưởng của mức độ cập nhật backbone khi phân loại CIFAR-100. Hai kiến trúc ResNet18 và Swin-T sử dụng trọng số ImageNet-1K phiên bản V1. Mỗi kiến trúc được đánh giá ở ba chế độ pretrained: chỉ học lớp phân loại (head-only), fine-tuning một phần backbone (partial) và fine-tuning toàn bộ (full). Tất cả sáu cấu hình được chạy với seed 42, 43 và 44.
 
-Mục tiêu là xác định mức cập nhật backbone nào cho chất lượng dự đoán tốt hơn trong cùng 20 epoch, đồng thời đo phần thời gian và bộ nhớ cần thêm.
+\section{Nguồn và phân bố lớp}
+Food-101 do Bossard, Guillaumin và Van Gool giới thiệu tại ECCV 2014 \cite{food101}. Dữ liệu gồm 101.000 ảnh chụp thuộc 101 lớp món ăn, mỗi lớp có 750 ảnh trong tập train gốc và 250 ảnh trong tập test gốc. Tập test gốc đã được rà soát nhãn thủ công. Tập train gốc có thể có ảnh nhiễu hoặc gán nhãn sai.
 
-\section{Dữ liệu và kích thước ảnh}
-CIFAR-100 do Đại học Toronto công bố, gồm 60.000 ảnh màu thuộc 100 lớp chi tiết (fine label), được nhóm thành 20 lớp tổng quát (coarse label): 50.000 ảnh train chính thức và 10.000 ảnh test chính thức \cite{cifar}. Bản Python được phân phối dưới dạng tệp pickle \code{train}, \code{test} và \code{meta}; hai tệp dữ liệu chứa các mảng pixel cùng nhãn fine/coarse, còn \code{meta} chứa tên lớp. Thực nghiệm phân loại theo 100 fine label. Kiểm tra mảng dữ liệu xác nhận ảnh có ba kênh RGB, kiểu uint8, giá trị pixel từ 0 đến 255; không có pixel thiếu hoặc nhãn ngoài khoảng 0–99.
+Notebook nạp dữ liệu từ kho \code{ethz/food101} trên Hugging Face bằng cấu hình mặc định \cite{food101hub}. Mỗi hàng gồm ảnh và nhãn nguyên từ 0 đến 100. Tên lớp lấy từ metadata của bộ dữ liệu. Toàn bộ ảnh nguồn giải mã được, gồm ba ảnh gốc thang xám trong tập train. Trước khi vào mô hình, ảnh được chuyển sang RGB. Ảnh trong cùng lớp có thể khác nhau về góc nhìn, điều kiện ánh sáng và cách trình bày.
 
-Ảnh gốc có kích thước $32\times32$; toàn bộ dữ liệu nguồn được đưa vào bước chia và loại trùng. Đề bài khuyến nghị, không bắt buộc, cạnh ngắn ít nhất 128 px \cite{assignment}. Thực nghiệm dùng đầu vào $96\times96$ cho cả hai kiến trúc và mọi mức fine-tuning để kiểm soát điều kiện so sánh. Kích thước này phóng lớn ảnh ba lần theo mỗi chiều và dùng ít điểm ảnh hơn đầu vào 128 px. Nội suy giúp tạo đầu vào phù hợp cho backbone nhưng không khôi phục chi tiết vốn thiếu ở ảnh gốc.
+\resultfigure{training_examples}{Ví dụ từ tập train. Kích thước, góc chụp và cách trình bày thay đổi giữa các ảnh.}{0.90}
 
-Từ 50.000 ảnh train chính thức, phép chia phân tầng theo nhãn với seed 2026 dùng \code{train\_test\_split} để tạo 45.000 ảnh train và 5.000 ảnh validation. Trước khi train, các ảnh có nội dung pixel RGB giống hệt nhau được nhóm lại trong cả ba tập. Mỗi nhóm giữ một ảnh theo thứ tự ưu tiên test, validation, rồi train. Thao tác loại 24 ảnh khỏi train, 0 khỏi validation và 2 khỏi test. Tập cuối gồm 44.976/5.000/9.998 ảnh. Đối chiếu sau lọc xác nhận không còn nội dung RGB trùng chính xác giữa các tập.
+\section{Chia tập và kiểm tra ảnh}
+Các bản ghi dùng cho huấn luyện được lấy từ tập \code{train} của Hugging Face. Sau kiểm tra ảnh trùng, tập này được chia phân tầng theo lớp theo tỷ lệ 90/10 với seed 42. Tập có tên \code{validation} trên Hugging Face tương ứng với tập test gốc của Food-101. Tập này được giữ riêng để đo kết quả sau khi chọn checkpoint bằng phần validation trích từ tập train gốc.
 
-\begin{table}[htbp]\centering\small
-\begin{tabular}{lrrrr}\toprule
-Kênh & Mean & SD & Min & Max\\\midrule
-R & 0,5070 & 0,2674 & 0 & 1\\
-G & 0,4864 & 0,2565 & 0 & 1\\
-B & 0,4409 & 0,2762 & 0 & 1\\\bottomrule
-\end{tabular}
-\caption{Thống kê pixel của 44.976 ảnh train CIFAR-100, sau loại trùng và trước resize, trên thang $[0,1]$. Kênh R có mean cao hơn B khoảng 0,0661. SD ba kênh nằm trong 0,2565–0,2762. Đây là thống kê mô tả, còn mô hình dùng normalization ImageNet.}
-\label{tab:image-rgb}
-\end{table}
+Trong tập train gốc, 22 ảnh có pixel RGB trùng với ảnh test. Các ảnh này bị loại khỏi tập dùng để học. Với các ảnh trùng trong tập train gốc, mỗi nhóm cùng nhãn chỉ giữ một ảnh, còn 2 nhóm có nhãn mâu thuẫn được loại toàn bộ. Tổng cộng loại 58 ảnh. Ba tập cuối gồm 68.122 ảnh train, 7.570 ảnh validation và 25.250 ảnh test. Toàn bộ test gốc được giữ nguyên, gồm bốn cặp ảnh trùng pixel cùng nhãn nội bộ.
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=.91\textwidth]{notebook-evidence/figures/class_counts.png}
-\caption{Số ảnh của 100 lớp CIFAR-100 sau loại trùng pixel chính xác, với seed chia tập 2026. Mỗi lớp còn 441–450 ảnh train, 50 ảnh validation và 99–100 ảnh test; việc loại trùng giữ được phân bố lớp gần cân bằng.}
-\end{figure}
+\resultfigure{class_counts}{Số ảnh theo lớp trong ba tập. Mỗi lớp có 673--675 ảnh train, 74--75 ảnh validation và 250 ảnh test.}{0.94}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=.78\textwidth]{notebook-evidence/figures/rgb_examples.png}
-\caption{Mười ảnh RGB $32\times32$ từ tập train CIFAR-100 sau loại trùng, lấy mẫu với seed 2026. Ảnh nhỏ giữ được màu và hình dạng tổng thể nhưng nhiều chi tiết vật thể khó quan sát.}
-\end{figure}
+\section{Kích thước ảnh và tăng cường dữ liệu}
+Ảnh Food-101 có kích thước khác nhau; khi xây dựng bộ dữ liệu, cạnh dài được giới hạn ở 512 pixel. Trong dữ liệu nguồn, cạnh ngắn có trung vị 512 pixel ở cả hai tập. Tập train gốc có ảnh nhỏ nhất 122 pixel ở cạnh ngắn, đây cũng là ảnh duy nhất dưới mức khuyến nghị 128 pixel. Tập test có cạnh ngắn tối thiểu 213 pixel. Phép đổi kích thước đưa ảnh nhỏ về cùng kích thước đầu vào với các ảnh còn lại.
 
-\section{Tiền xử lý và normalization}
-Ảnh train được padding 4 pixel, random crop về $32\times32$, random horizontal flip với xác suất 0,5 rồi resize lên $96\times96$ bằng nội suy song tuyến tính. Random crop thay đổi vị trí vật thể trong khung ảnh; phép lật ngang tạo thêm cách quan sát cùng vật thể. Validation và test chỉ được resize để kết quả đánh giá ổn định.
+\resultfigure{image_sizes}{Phân bố kích thước ảnh trước tiền xử lý. Cạnh dài bằng 512 pixel ở toàn bộ ảnh nguồn. Chỉ một ảnh train có cạnh ngắn dưới 128 pixel.}{0.90}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{notebook-evidence/figures/augmentation_examples.png}
-\caption{Ảnh train CIFAR-100 trước xử lý và bốn biến thể do augmentation tạo ra với seed 42. Padding, random crop và horizontal flip thay đổi khung nhìn; kích thước đầu vào sau resize là $96\times96$.}
-\end{figure}
+Khi huấn luyện, \code{RandomResizedCrop} lấy ngẫu nhiên một vùng và đưa vùng này về $224\times224$. Phép lật ngang với xác suất 0,5 thay đổi hướng của bố cục. Hai phép biến đổi tạo nhiều cách nhìn của cùng một món ngay từ một ảnh nguồn. Với validation và test, cạnh ngắn được đưa về 256 pixel rồi cắt vùng tâm $224\times224$ để các phép đánh giá dùng cùng một quy tắc cố định.
 
-Pixel được chuyển về $[0,1]$ rồi normalization theo từng kênh: $x_c^{\prime}=(x_c-\mu_c)/\sigma_c$, với $\mu=(0{,}485;0{,}456;0{,}406)$ và $\sigma=(0{,}229;0{,}224;0{,}225)$. Các hằng số ImageNet này đưa đầu vào về thang giá trị mà backbone pretrained sử dụng. Chúng được cố định cho mọi split.
+\resultfigure{augmentation_examples}{Biến thể của ảnh train sau cắt ngẫu nhiên và lật ngang. Khung nhìn thay đổi trong khi nhãn món ăn được giữ nguyên.}{0.94}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{notebook-evidence/figures/normalization_before_after.png}
-\caption{Phân phối giá trị R/G/B của một ảnh train CIFAR-100, lấy mẫu với seed 2026, trước và sau normalization ImageNet. Mean kênh R đổi từ 0,8387 thành 1,5444, SD từ 0,1336 thành 0,5832. Phép biến đổi thay đổi thang đo từng kênh; đầu ra có thể âm và không bị giới hạn trong $[0,1]$.}
-\end{figure}
+Các giá trị pixel được đưa về $[0,1]$ rồi chuẩn hóa riêng từng kênh theo $x'_c=(x_c-\mu_c)/\sigma_c$. Cả ba tập dùng $\mu=(0{,}485;0{,}456;0{,}406)$ và $\sigma=(0{,}229;0{,}224;0{,}225)$ theo trọng số ImageNet của ResNet18.
 
-Augmentation chỉ áp dụng cho train. Validation dùng để chọn checkpoint sau mỗi epoch; test được giữ riêng và chỉ đánh giá khi toàn bộ 18 lượt train đã hoàn tất.
+\chapter{Mô hình và thiết lập}
 
-\chapter{Mô hình và thiết lập thực nghiệm}
-\section{Đặc trưng ảnh và cơ chế phân loại}
-ResNet18 trích xuất đặc trưng bằng các lớp convolution và các khối residual \cite{resnet}. Khi kích thước phù hợp, một khối có dạng $h_{l+1}=\operatorname{ReLU}(F_l(h_l)+h_l)$: nhánh convolution học phần biến đổi $F_l$, còn nhánh shortcut giữ đường truyền trực tiếp cho đặc trưng và gradient. Sau các khối này, global average pooling tổng hợp đặc trưng không gian trước lớp phân loại.
+\section{Hai cách cập nhật ResNet18}
+ResNet18 dùng các khối phần dư để cộng biểu diễn đầu vào với phần biến đổi được học \cite{resnet}. Notebook nạp trọng số \code{IMAGENET1K_V1} từ torchvision \cite{torchvisionresnet}, sau đó thay lớp kết nối đầy đủ cuối bằng lớp tuyến tính có 101 đầu ra. Với ảnh $x$ và vector đặc trưng $h(x)$, lớp mới tạo các logit $z=Wh(x)+b$. Dự đoán lấy lớp có logit lớn nhất.
 
-Swin-T chia ảnh thành các patch và tính self-attention trong từng cửa sổ, đồng thời luân phiên dịch cửa sổ để trao đổi thông tin giữa các vùng lân cận \cite{swin}. Với một attention head, phép tính có dạng
-\[
-\operatorname{Attention}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d}}+B\right)V,
-\]
-trong đó $Q,K,V$ là các phép chiếu của đặc trưng patch, $d$ là số chiều của key và $B$ biểu diễn độ lệch vị trí tương đối. Qua các stage, patch merging giảm độ phân giải không gian và tăng số kênh đặc trưng. Cửa sổ dịch chuyển giúp các patch ở hai phía ranh giới cửa sổ trao đổi thông tin qua các khối liên tiếp.
+\begin{itemize}[leftmargin=*]
+\item \textbf{Chỉ học đầu phân loại (head-only).} Backbone cố định. Gradient chỉ cập nhật lớp tuyến tính mới.
+\item \textbf{Fine-tuning \code{layer4}.} Gradient cập nhật khối phần dư cuối và lớp tuyến tính. Các khối trước đó tiếp tục cung cấp đặc trưng cố định.
+\end{itemize}
 
-Với đặc trưng ảnh $h_\theta(x)$, lớp phân loại mới tạo 100 logit $z=Wh_\theta(x)+b$. Xác suất lớp $c$ là $p_c=\exp(z_c)/\sum_{k=1}^{100}\exp(z_k)$ và nhãn dự đoán là $\arg\max_c p_c$. Cả hai mô hình thay head ImageNet bằng lớp Linear có 100 đầu ra để phù hợp với nhãn CIFAR-100.
+Các khối cố định ở chế độ đánh giá trong khi huấn luyện, nên các thống kê BatchNorm của chúng được giữ nguyên. Khi fine-tuning, BatchNorm trong khối \code{layer4} được cập nhật cùng các tham số của khối.
 
-\section{Các mức fine-tuning}
-ResNet18 sử dụng backbone torchvision pretrained \cite{resnet,torchvision}. Head-only chỉ cập nhật lớp Linear 100 chiều; partial cập nhật khối residual cuối và head; full cập nhật toàn bộ mô hình. Swin-T cũng dùng pretrained ImageNet \cite{swin,torchvision}: head-only chỉ cập nhật head, partial cập nhật stage cuối, normalization cuối và head, còn full cập nhật toàn bộ backbone.
+\section{Huấn luyện, chọn checkpoint và phép đo}
+Mỗi chế độ chạy tám epoch với seed 42, batch size 128, AdamW và weight decay $10^{-4}$. Learning rate ban đầu của đầu phân loại là $10^{-3}$ ở cả hai chế độ. Khi mở \code{layer4}, learning rate của khối này là $10^{-4}$ để điều chỉnh chậm hơn các đặc trưng đã học. Lịch cosine giảm learning rate trong quá trình huấn luyện. Thí nghiệm dùng RTX 5090, PyTorch 2.10.0+cu130, Torchvision 0.25.0+cu130 và 8 worker nạp ảnh. Phép tính trên GPU dùng BF16 ở các toán tử được PyTorch autocast hỗ trợ.
 
+Với nhãn đúng $y$, mỗi ảnh đóng góp $-\log p_y$ vào cross-entropy, trong đó $p_c=\exp(z_c)/\sum_{k=1}^{101}\exp(z_k)$. Checkpoint của mỗi cấu hình được chọn theo macro-F1 lớn nhất trên validation. Tập test dùng để đánh giá các checkpoint đã chọn.
+
+Accuracy là tỷ lệ dự đoán đúng. Macro-F1 lấy trung bình F1 của 101 lớp, với $F1_c=2TP_c/(2TP_c+FP_c+FN_c)$. Ma trận nhầm lẫn đặt nhãn thực ở hàng và nhãn dự đoán ở cột. Chi phí được đo bằng tổng thời gian của các lượt train, gồm nạp ảnh, tăng cường dữ liệu, lan truyền thuận, lan truyền ngược và tính metric trên train. Thời gian validation và lưu checkpoint nằm ngoài chỉ số này.
+
+\chapter{Kết quả và phân tích}
+
+\section{Diễn biến huấn luyện}
+Ở epoch đầu, macro-F1 validation đạt 0,4875 khi chỉ học đầu phân loại và 0,6215 khi học thêm khối cuối. Hai cấu hình được chọn ở epoch 6 và 8, với macro-F1 validation lần lượt là 0,5653 và 0,7272.
+\resultfigure{learning_curves}{Đường học của hai cấu hình ResNet18. Checkpoint được chọn tại điểm macro-F1 validation cao nhất trên từng đường.}{0.95}
+
+\section{Độ chính xác và chi phí}
 \begin{table}[htbp]\centering
-\begin{tabularx}{\textwidth}{@{}l l X@{}}
-\toprule
-Chế độ & Khởi tạo & Tham số được cập nhật\\\midrule
-Head-only & ImageNet pretrained & Lớp phân loại 100 chiều\\
-Partial & ImageNet pretrained & Khối cuối và lớp phân loại; Swin-T thêm normalization cuối\\
-Full & ImageNet pretrained & Toàn bộ mô hình\\
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{}}\toprule
+Chế độ & Epoch chọn & F1 val. & Acc. test (\%) & F1 test\\\midrule
+Chỉ học đầu phân loại & 6 & 0,5653 & 61,64 & 0,6126\\
+Fine-tuning \code{layer4} & 8 & 0,7272 & 78,06 & 0,7795\\
 \bottomrule
 \end{tabularx}
-\caption{Phạm vi tham số được cập nhật ở ba chế độ fine-tuning. Cả hai kiến trúc dùng cùng cách chia dữ liệu, tiền xử lý và seed.}
+\caption{Checkpoint được chọn trên validation và kết quả trên 25.250 ảnh test của Food-101. Hai cột F1 dùng macro-F1.}
 \end{table}
 
-Head-only kiểm tra khả năng phân loại từ đặc trưng pretrained khi chỉ học ranh giới quyết định mới. Partial cho phép điều chỉnh đặc trưng ở khối cuối, còn full cho phép thích nghi ở mọi tầng. Các phần đóng băng được giữ ở chế độ đánh giá để không cập nhật thống kê BatchNorm hoặc kích hoạt stochastic depth trong những phần đó. Nhờ vậy, head-only thực sự giữ cố định backbone trong quá trình train.
+Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại. Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Tổng thời gian train là 1,94 phút khi giữ backbone và 2,03 phút khi học khối cuối, tương ứng tỷ lệ 1,05 lần. Số tham số cập nhật là 51.813 và 8.445.541.
+\resultfigure{accuracy_and_cost}{So sánh kết quả test và chi phí huấn luyện. Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Thời gian huấn luyện của cấu hình này bằng 1,05 lần chế độ chỉ học đầu phân loại.}{0.93}
 
-\section{Huấn luyện và đánh giá}
-Cả sáu cấu hình dùng cùng ngân sách 20 epoch và batch size 128. Mỗi lượt đặt seed PyTorch trước khi train và dùng một bộ sinh số ngẫu nhiên riêng để xáo trộn dữ liệu. AdamW được dùng để cập nhật các tham số được phép học; learning rate giảm theo cosine trong suốt quá trình huấn luyện. Các tham số chính được tóm tắt trong bảng, còn checkpoint được chọn bằng kết quả validation sau mỗi epoch.
+\section{Các lớp thường bị nhầm}
+Theo validation, mô hình dùng để xem lỗi là cấu hình fine-tuning \code{layer4}. Trong ma trận của mô hình này, hướng nhầm nhiều nhất là \textit{filet mignon} thành \textit{steak} (36 trong 250 ảnh). Chiều ngược lại có 30 ảnh. Ở cấu hình còn lại, cặp nhầm theo hướng đầu có 16 ảnh.
+\resultfigure{confusion_matrices}{Ma trận nhầm lẫn trên tập test. Trục hàng là nhãn thực và trục cột là nhãn dự đoán. Hướng nhầm nhiều nhất của mô hình đã chọn có 36 ảnh.}{0.95}
 
-\begin{table}[htbp]\centering
-\begin{tabularx}{\textwidth}{Xl}\toprule
-Tham số & Giá trị\\\midrule
-Số epoch / batch size & 20 / 128\\
-Optimizer / weight decay & AdamW / $10^{-4}$\\
-Learning rate head-only & $10^{-3}$\\
-Learning rate partial và full & $10^{-4}$\\
-Learning-rate schedule & Cosine\\
-Giới hạn gradient norm & 1\\\bottomrule
-\end{tabularx}
-\caption{Thiết lập chung cho hai kiến trúc. Learning rate khác nhau giữa head-only và các chế độ cập nhật backbone.}
-\end{table}
+\clearpage
+\section{Ví dụ dự đoán sai}
+Mô hình dự đoán sai 5.539 trong 25.250 ảnh test. Có 132 ảnh sai có xác suất dự đoán từ 95\% trở lên. Trung bình xác suất softmax của lớp được dự đoán là 85,62\% trên dự đoán đúng và 49,74\% trên dự đoán sai. Các ảnh được minh họa là nhóm lỗi có xác suất dự đoán cao nhất. Nhãn phần trăm trên ảnh được làm tròn đến một chữ số thập phân.
+\resultfigure{error_gallery}{Các ảnh test bị dự đoán sai. Mỗi ảnh ghi nhãn thực, nhãn dự đoán và xác suất softmax của lớp dự đoán. Có 132 trong 5.539 lỗi đạt xác suất từ 95\% trở lên.}{0.91}
 
-Loss là cross-entropy không label smoothing. Huấn luyện dùng BF16 trên GPU hỗ trợ định dạng này; tham số và trạng thái optimizer được giữ ở FP32, còn TF32 tắt. Checkpoint có validation accuracy cao nhất được giữ lại; nếu accuracy bằng nhau, chọn checkpoint có validation cross-entropy thấp hơn. Sau khi hoàn tất huấn luyện, checkpoint đã chọn mới được đánh giá trên test.
 
-Với batch gồm $m$ ảnh và nhãn đúng $y_i$, hàm mất mát được tối thiểu hóa là
-\[
-\mathcal{L}_{\mathrm{CE}}=-\frac{1}{m}\sum_{i=1}^{m}\log p_{i,y_i}.
-\]
-Cross-entropy phạt dự đoán gán xác suất thấp cho nhãn đúng, trong khi accuracy chỉ xét nhãn có xác suất lớn nhất. Vì thế, hai đại lượng có thể biến đổi khác nhau khi mô hình trở nên tự tin hơn. Learning rate nhỏ hơn ở partial/full nhằm hạn chế thay đổi quá mạnh các tham số pretrained.
+\chapter{Kết luận và giới hạn}
 
-Accuracy là tỷ lệ ảnh được phân loại đúng. Macro-F1 tính $F1_c=2TP_c/(2TP_c+FP_c+FN_c)$ cho từng lớp rồi lấy trung bình $\frac{1}{100}\sum_c F1_c$, nên mỗi lớp có trọng số như nhau. Dù các lớp CIFAR-100 gần cân bằng, báo cáo đồng thời hai chỉ số giúp kiểm tra mức độ nhất quán giữa chất lượng dự đoán chung và chất lượng trung bình theo lớp.
-
-Kết quả được đo trên RTX 5090, PyTorch 2.10.0+cu130 và torchvision 0.25.0+cu130. Số worker nạp dữ liệu bằng 0: ảnh được đọc và augmentation ngay trong tiến trình notebook. Cách này chạy trực tiếp trên môi trường notebook mà không cần tạo tiến trình con.
-
-Thời gian train được cộng từ 20 epoch, gồm nạp dữ liệu, augmentation và tính toán cập nhật tham số, có đồng bộ CUDA. Validation, khởi tạo mô hình và ghi checkpoint được tính riêng. Peak memory là bộ nhớ GPU cấp phát cực đại trong train và validation. Bảng kết quả dùng trung bình và SD mẫu qua seed 42, 43 và 44.
-
-\chapter{Kết quả và thảo luận}
-\input{new_study_section.tex}
-
-\Needspace{7\baselineskip}
 \section{Kết luận}
-Full fine-tuning cho accuracy cao nhất ở cả ResNet18 và Swin-T. Partial đã tăng đáng kể chất lượng so với chỉ học head, đặc biệt ở ResNet18. Swin-T full tiếp tục cải thiện rõ khi mở toàn bộ backbone và đạt kết quả tốt nhất trong sáu cấu hình.
+Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại. Thời gian huấn luyện fine-tuning bằng 1,05 lần chế độ chỉ học đầu phân loại. So sánh cho thấy mức đánh đổi giữa độ chính xác và thời gian khi cho phép khối phần dư cuối học đặc trưng món ăn.
 
-Lựa chọn mô hình còn phụ thuộc vào tài nguyên. ResNet18 full dùng ít thời gian và bộ nhớ hơn Swin-T full, còn Swin-T đổi phần chi phí tăng thêm lấy accuracy cao hơn. Các lỗi giữa những lớp cây và các ví dụ sai với confidence cao cho thấy chất lượng tổng thể tốt vẫn cần được kiểm tra ở từng nhóm ảnh.
+\section{Giới hạn và hướng mở rộng}
+Kết quả phản ánh hai cấu hình của một backbone trên một cách chia tập và một seed huấn luyện. Đối chiếu pixel chỉ phát hiện bản sao giống hệt; ảnh cắt lại hoặc ảnh có màu đã chỉnh có thể cần cách so sánh khác. Ảnh Food-101 có thể khác ảnh chụp trong điều kiện phục vụ thực tế. Nhãn cũng chỉ xác định một món cho mỗi ảnh, trong khi một khung hình có thể chứa nhiều món hoặc khẩu phần nhìn tương tự nhau. Các hướng thử nghiệm tiếp theo gồm lặp lại trên nhiều seed và kiểm tra dự đoán trên ảnh chụp ngoài bộ dữ liệu.
 
-\section{Giới hạn}
-Thực nghiệm dùng một cách chia dữ liệu cố định, ba seed và ngân sách 20 epoch. SD mô tả biến động giữa các lượt train trên cách chia này. Kết quả chưa bao quát thời lượng dài hơn, train from scratch làm baseline hoặc tìm kiếm siêu tham số riêng cho từng kiến trúc. Head-only cũng dùng learning rate khác partial/full, nên đối chiếu đánh giá cả thiết lập fine-tuning.
-
-Ảnh gốc chỉ có 32 px; resize lên 96 px giúp thống nhất đầu vào nhưng không thêm chi tiết. Chưa có phép so sánh trực tiếp với 128 px hoặc kiểm tra ảnh gần trùng. Chi phí được đo trên một RTX 5090 với số worker bằng 0, do đó cần đo lại khi đổi phần cứng hoặc cách nạp dữ liệu.
-
-Thông tin sử dụng AI được trình bày trong \href{https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/AI_USE_REPORT.md}{AI\_USE\_REPORT.md}.
+Phạm vi hỗ trợ của AI được trình bày trong \href{https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/AI\_USE\_REPORT.md}{AI\_USE\_REPORT.md}.
 
 \begin{thebibliography}{9}
 \addcontentsline{toc}{chapter}{Tài liệu tham khảo}
-\bibitem{assignment} Lê Thành Sách. \emph{Course Assignment: Nền tảng lập trình cho phân tích và trực quan dữ liệu}. CO5177, v4.0, 14/09/2026.
-\bibitem{cifar} A. Krizhevsky. \emph{Learning Multiple Layers of Features from Tiny Images}. 2009. \url{https://www.cs.toronto.edu/~kriz/cifar.html}.
-\bibitem{resnet} K. He và cộng sự. \emph{Deep Residual Learning for Image Recognition}. CVPR 2016. \url{https://arxiv.org/abs/1512.03385}.
-\bibitem{swin} Z. Liu và cộng sự. \emph{Swin Transformer: Hierarchical Vision Transformer using Shifted Windows}. ICCV 2021. \url{https://arxiv.org/abs/2103.14030}.
-\bibitem{torchvision} Torchvision. ResNet18 và Swin-T; trọng số IMAGENET1K\_V1. \url{https://docs.pytorch.org/vision/stable/models.html}.
+\bibitem{food101} L. Bossard, M. Guillaumin và L. Van Gool. Food-101 -- Mining Discriminative Components with Random Forests. \emph{ECCV}, 2014. \url{https://data.vision.ee.ethz.ch/cvl/vision2/datasets_extra/food-101/}.
+\bibitem{food101hub} Food-101 trên Hugging Face. \url{https://huggingface.co/datasets/ethz/food101}.
+\bibitem{resnet} K. He, X. Zhang, S. Ren và J. Sun. Deep Residual Learning for Image Recognition. \emph{CVPR}, 2016.
+\bibitem{torchvisionresnet} Torchvision. ResNet18 và ResNet18 Weights. \url{https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html}.
 \end{thebibliography}
 \end{document}

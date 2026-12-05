@@ -19,6 +19,6 @@ Bảng và hình trong báo cáo được tổng hợp từ các lượt thực 
 
 ## Tài liệu đối chiếu
 
-- [UCI Adult](https://archive.ics.uci.edu/dataset/2/adult), [VietnamNet News](https://huggingface.co/datasets/dathuynh1108/vietnamnet-news) và [CIFAR-100](https://www.cs.toronto.edu/~kriz/cifar.html)
+- [UCI Adult](https://archive.ics.uci.edu/dataset/2/adult), [VietnamNet News](https://huggingface.co/datasets/dathuynh1108/vietnamnet-news) và [Food-101](https://huggingface.co/datasets/ethz/food101)
 - [Tài liệu scikit-learn](https://scikit-learn.org/stable/), [PyTorch](https://docs.pytorch.org/docs/stable/), [torchvision](https://docs.pytorch.org/vision/stable/models.html) và [PhoBERT](https://huggingface.co/vinai/phobert-base-v2)
 - [Notebook Image](notebooks/image.ipynb) và [notebook PhoBERT toàn văn](notebooks/text.ipynb)
