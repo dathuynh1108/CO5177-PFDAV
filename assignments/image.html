@@ -13,7 +13,7 @@
 <section class="detail-section" id="approach">
 <h2>Training and evaluation</h2>
 <p>Food-101 is loaded from <code>ethz/food101</code> on Hugging Face. The official training split is divided 90/10 with class stratification. The Hugging Face <code>validation</code> split contains the original Food-101 test set. After removing training-source duplicates and resolving conflicting labels, 68,122 photos are used for training, 7,570 for validation, and 25,250 for testing.</p>
-<p>Training randomly crops and flips photos. Validation and test use a fixed resize and center crop. All model inputs are 224×224 RGB images normalized using the ImageNet means and standard deviations.</p>
+<p>Training randomly crops and flips photos. Validation and test use a fixed resize and center crop. Each 224×224 RGB crop passes through <code>ToTensor</code> and <code>Normalize</code> in the torchvision <code>Compose</code> pipeline. All three splits use the same ImageNet channel means and standard deviations.</p>
 <p>Both modes start from the same pretrained ResNet18 weights and use eight epochs. Head-only training updates the new 101-class classifier. Final-stage fine-tuning updates the classifier and <code>layer4</code>. Validation macro-F1 selects the checkpoint for each mode.</p>
 </section>
 <section class="detail-section" id="results">
@@ -21,10 +21,10 @@
 <div class="results-scroll"><table class="rubric image-results">
 <caption>Test results on 25,250 Food-101 photographs. Both modes ran for eight epochs.</caption>
 <thead><tr><th scope="col">ResNet18 setting</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th><th scope="col">Training time</th></tr></thead><tbody>
-<tr><th scope="row">Head only</th><td>61.64%</td><td>0.6126</td><td>1.94 min</td></tr>
-<tr><th scope="row">Final-stage fine-tuning</th><td>78.06%</td><td>0.7795</td><td>2.03 min</td></tr></tbody></table></div>
-<p>Final-stage fine-tuning gains 16.43 percentage points in test accuracy. It uses 1.05 times the training time of the frozen backbone. The timings include image loading and augmentation, as well as model training.</p>
-<figure class="experiment-figure"><a href="../reports/image/notebook-evidence/figures/accuracy_and_cost.png"><img src="../reports/image/notebook-evidence/figures/accuracy_and_cost.png" alt="Test accuracy and training time for head-only training and final-stage fine-tuning." loading="lazy"></a><figcaption>After eight epochs, the two modes reach 61.64% and 78.06% test accuracy.</figcaption></figure>
+<tr><th scope="row">Head only</th><td>61.64%</td><td>0.6126</td><td>3.09 min</td></tr>
+<tr><th scope="row">Final-stage fine-tuning</th><td>78.06%</td><td>0.7795</td><td>3.13 min</td></tr></tbody></table></div>
+<p>Final-stage fine-tuning gains 16.43 percentage points in test accuracy. It uses 1.01 times the training time of the frozen backbone. The timings include image loading, preprocessing and model training.</p>
+<figure class="experiment-figure"><a href="../reports/image/notebook-evidence/figures/accuracy_and_cost.png"><img src="../reports/image/notebook-evidence/figures/accuracy_and_cost.png" alt="Test accuracy and training time for head-only training and final-stage fine-tuning." loading="lazy"></a><figcaption>The validation-selected checkpoints reach 61.64% and 78.06% test accuracy.</figcaption></figure>
 <figure class="experiment-figure"><a href="../reports/image/notebook-evidence/figures/confusion_matrices.png"><img src="../reports/image/notebook-evidence/figures/confusion_matrices.png" alt="Confusion matrices for both ResNet18 settings, with true class on the vertical axis." loading="lazy"></a><figcaption>The validation-selected model most often confuses filet mignon with steak (36 test images).</figcaption></figure>
 <h3 id="errors">Errors with high confidence</h3>
 <p>Final-stage fine-tuning leads on validation macro-F1. On the test set it misclassifies 5,539 of 25,250 photos. Mean confidence is 85.62% for correct predictions and 49.74% for incorrect predictions.</p>

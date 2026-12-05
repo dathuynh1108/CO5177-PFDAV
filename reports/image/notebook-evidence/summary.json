@@ -1,5 +1,5 @@
 {
-  "run_id": "20261205T185954675799Z",
+  "run_id": "20261205T194613852296Z",
   "settings": {
     "dataset": "ethz/food101",
     "seed": 42,
@@ -50,7 +50,7 @@
       "trainable_parameters": 51813,
       "test_accuracy": 0.6163564356435643,
       "test_macro_f1": 0.6125988423980511,
-      "train_seconds": 116.1993149756454
+      "train_seconds": 185.4600216089748
     },
     "Layer4 + head": {
       "best_epoch": 8,
@@ -59,7 +59,7 @@
       "trainable_parameters": 8445541,
       "test_accuracy": 0.7806336633663367,
       "test_macro_f1": 0.7794692966248561,
-      "train_seconds": 121.9314470430836
+      "train_seconds": 187.77197934361175
     }
   },
   "error_summary": {

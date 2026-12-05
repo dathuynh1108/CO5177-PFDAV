@@ -70,19 +70,19 @@ Thể thao có F1 cao nhất (0,9884) và Dân tộc -- Tôn giáo có F1 thấp
 \section{Image — Phân loại món ăn trên Food-101}
 Food-101 gồm 101.000 ảnh chụp của 101 lớp món ăn. Dữ liệu được lấy từ \href{https://huggingface.co/datasets/ethz/food101}{kho Food-101 của ETH Zurich trên Hugging Face}. Tập train gốc được chia phân tầng để lấy validation. Tập test gốc, có tên \code{validation} trong kho Hugging Face, được dành riêng để đánh giá. Ảnh trùng với test bị loại khỏi nguồn train. Sau khi xử lý cả các nhóm trùng nội bộ, ba tập có 68.122 ảnh train, 7.570 ảnh validation và 25.250 ảnh test.
 
-Cả hai cấu hình dùng ResNet18 với trọng số ImageNet, ảnh đầu vào $224\times224$ và một lớp phân loại mới có 101 đầu ra. Cấu hình thứ nhất chỉ học đầu phân loại; cấu hình thứ hai học thêm khối \code{layer4}. Hai cấu hình chạy tám epoch. Validation macro-F1 chọn checkpoint trong từng cấu hình.
+Cả hai cấu hình dùng ResNet18 với trọng số ImageNet, ảnh đầu vào $224\times224$ và một lớp phân loại mới có 101 đầu ra. Với cả ba tập, \code{Compose} áp dụng \code{ToTensor} rồi \code{Normalize} theo ImageNet. Cấu hình thứ nhất chỉ học đầu phân loại; cấu hình thứ hai học thêm khối \code{layer4}. Hai cấu hình chạy tám epoch. Validation macro-F1 chọn checkpoint trong từng cấu hình.
 
 \begin{table}[htbp]\centering
 \begin{tabular}{@{}lrrr@{}}\toprule
 Chế độ & Accuracy (\%) & Macro-F1 & Thời gian (phút)\\\midrule
-Chỉ học đầu phân loại & 61,64 & 0,6126 & 1,94\\
-Fine-tuning \code{layer4} & 78,06 & 0,7795 & 2,03\\
+Chỉ học đầu phân loại & 61,64 & 0,6126 & 3,09\\
+Fine-tuning \code{layer4} & 78,06 & 0,7795 & 3,13\\
 \bottomrule
 \end{tabular}
 \caption{Kết quả của hai chế độ huấn luyện ResNet18 trên 25.250 ảnh test. Thời gian được đo trên cùng GPU.}
 \end{table}
 
-Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Fine-tuning dùng 1,05 lần thời gian huấn luyện. Mô hình được chọn theo validation có 5.539 ảnh dự đoán sai, trong đó có 132 ảnh với xác suất dự đoán từ 95\% trở lên.
+Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Fine-tuning dùng 1,01 lần thời gian huấn luyện. Mô hình được chọn theo validation có 5.539 ảnh dự đoán sai, trong đó có 132 ảnh với xác suất dự đoán từ 95\% trở lên.
 
 \section{Tài liệu của từng bài}
 \begin{itemize}

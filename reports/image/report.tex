@@ -61,7 +61,7 @@ Khi huấn luyện, \code{RandomResizedCrop} lấy ngẫu nhiên một vùng và
 
 \resultfigure{augmentation_examples}{Biến thể của ảnh train sau cắt ngẫu nhiên và lật ngang. Khung nhìn thay đổi trong khi nhãn món ăn được giữ nguyên.}{0.94}
 
-Các giá trị pixel được đưa về $[0,1]$ rồi chuẩn hóa riêng từng kênh theo $x'_c=(x_c-\mu_c)/\sigma_c$. Cả ba tập dùng $\mu=(0{,}485;0{,}456;0{,}406)$ và $\sigma=(0{,}229;0{,}224;0{,}225)$ theo trọng số ImageNet của ResNet18.
+Các phép biến đổi được ghép bằng \code{transforms.Compose}. Sau bước cắt ảnh, \code{ToTensor} chuyển giá trị pixel về $[0,1]$, rồi \code{Normalize} chuẩn hóa mỗi kênh theo $x'_c=(x_c-\mu_c)/\sigma_c$. Train, validation và test đều dùng $\mu=(0{,}485;0{,}456;0{,}406)$ và $\sigma=(0{,}229;0{,}224;0{,}225)$ theo trọng số ImageNet của ResNet18.
 
 \chapter{Mô hình và thiết lập}
 
@@ -80,7 +80,7 @@ Mỗi chế độ chạy tám epoch với seed 42, batch size 128, AdamW và wei
 
 Với nhãn đúng $y$, mỗi ảnh đóng góp $-\log p_y$ vào cross-entropy, trong đó $p_c=\exp(z_c)/\sum_{k=1}^{101}\exp(z_k)$. Checkpoint của mỗi cấu hình được chọn theo macro-F1 lớn nhất trên validation. Tập test dùng để đánh giá các checkpoint đã chọn.
 
-Accuracy là tỷ lệ dự đoán đúng. Macro-F1 lấy trung bình F1 của 101 lớp, với $F1_c=2TP_c/(2TP_c+FP_c+FN_c)$. Ma trận nhầm lẫn đặt nhãn thực ở hàng và nhãn dự đoán ở cột. Chi phí được đo bằng tổng thời gian của các lượt train, gồm nạp ảnh, tăng cường dữ liệu, lan truyền thuận, lan truyền ngược và tính metric trên train. Thời gian validation và lưu checkpoint nằm ngoài chỉ số này.
+Accuracy là tỷ lệ dự đoán đúng. Macro-F1 lấy trung bình F1 của 101 lớp, với $F1_c=2TP_c/(2TP_c+FP_c+FN_c)$. Ma trận nhầm lẫn đặt nhãn thực ở hàng và nhãn dự đoán ở cột. Chi phí được đo bằng tổng thời gian của các lượt train, gồm nạp ảnh, tiền xử lý, lan truyền thuận, lan truyền ngược và tính metric trên train. Thời gian validation và lưu checkpoint nằm ngoài chỉ số này.
 
 \chapter{Kết quả và phân tích}
 
@@ -99,8 +99,8 @@ Fine-tuning \code{layer4} & 8 & 0,7272 & 78,06 & 0,7795\\
 \caption{Checkpoint được chọn trên validation và kết quả trên 25.250 ảnh test của Food-101. Hai cột F1 dùng macro-F1.}
 \end{table}
 
-Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại. Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Tổng thời gian train là 1,94 phút khi giữ backbone và 2,03 phút khi học khối cuối, tương ứng tỷ lệ 1,05 lần. Số tham số cập nhật là 51.813 và 8.445.541.
-\resultfigure{accuracy_and_cost}{So sánh kết quả test và chi phí huấn luyện. Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Thời gian huấn luyện của cấu hình này bằng 1,05 lần chế độ chỉ học đầu phân loại.}{0.93}
+Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại. Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Tổng thời gian train là 3,09 phút khi giữ backbone và 3,13 phút khi học khối cuối, tương ứng tỷ lệ 1,01 lần. Số tham số cập nhật là 51.813 và 8.445.541.
+\resultfigure{accuracy_and_cost}{So sánh kết quả test và chi phí huấn luyện. Accuracy tăng 16,43 điểm phần trăm khi fine-tuning. Thời gian huấn luyện của cấu hình này bằng 1,01 lần chế độ chỉ học đầu phân loại.}{0.93}
 
 \section{Các lớp thường bị nhầm}
 Theo validation, mô hình dùng để xem lỗi là cấu hình fine-tuning \code{layer4}. Trong ma trận của mô hình này, hướng nhầm nhiều nhất là \textit{filet mignon} thành \textit{steak} (36 trong 250 ảnh). Chiều ngược lại có 30 ảnh. Ở cấu hình còn lại, cặp nhầm theo hướng đầu có 16 ảnh.
@@ -115,7 +115,7 @@ Mô hình dự đoán sai 5.539 trong 25.250 ảnh test. Có 132 ảnh sai có x
 \chapter{Kết luận và giới hạn}
 
 \section{Kết luận}
-Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại. Thời gian huấn luyện fine-tuning bằng 1,05 lần chế độ chỉ học đầu phân loại. So sánh cho thấy mức đánh đổi giữa độ chính xác và thời gian khi cho phép khối phần dư cuối học đặc trưng món ăn.
+Fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại. Thời gian huấn luyện fine-tuning bằng 1,01 lần chế độ chỉ học đầu phân loại. So sánh cho thấy mức đánh đổi giữa độ chính xác và thời gian khi cho phép khối phần dư cuối học đặc trưng món ăn.
 
 \section{Giới hạn và hướng mở rộng}
 Kết quả phản ánh hai cấu hình của một backbone trên một cách chia tập và một seed huấn luyện. Đối chiếu pixel chỉ phát hiện bản sao giống hệt; ảnh cắt lại hoặc ảnh có màu đã chỉnh có thể cần cách so sánh khác. Ảnh Food-101 có thể khác ảnh chụp trong điều kiện phục vụ thực tế. Nhãn cũng chỉ xác định một món cho mỗi ảnh, trong khi một khung hình có thể chứa nhiều món hoặc khẩu phần nhìn tương tự nhau. Các hướng thử nghiệm tiếp theo gồm lặp lại trên nhiều seed và kiểm tra dự đoán trên ảnh chụp ngoài bộ dữ liệu.
