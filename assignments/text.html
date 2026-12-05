@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Text · Assignment 02 | PFDAV</title><meta name="description" content="Requirements and project overview for the Text assignment in CO5177: corpus exploration, text preparation and PhoBERT fine-tuning."><meta name="theme-color" content="#263e35"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/styles.css"><script src="../assets/site-config.js" defer></script><script src="../assets/app.js" defer></script></head>
 <body data-assignment="text"><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="container header-inner"><a class="brand" href="../index.html" aria-label="PFDAV home"><span class="wordmark">PFDAV<b>.</b></span><span class="brand-meta">CO5177<br>SEMESTER 261</span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation">Menu <span class="menu-icon" aria-hidden="true"></span></button><nav class="main-nav" id="site-nav" aria-label="Main navigation"><a href="../index.html#about">About</a><a href="../index.html#assignments">Assignments</a><a href="../index.html#team">The team</a><a href="../requirements.html">Course brief</a></nav><a class="header-link" href="https://github.com/dathuynh1108/CO5177-PFDAV" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></div></header>
 <main id="main" class="container"><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><span aria-hidden="true">/</span><a href="../index.html#assignments">Assignments</a><span aria-hidden="true">/</span><span aria-current="page">Text</span></nav><section class="detail-hero"><div><span class="tag">Assignment 02 · Required</span><h1>Vietnamese news classification</h1><p>Fine-tuning PhoBERT to classify VietnamNet articles into 19 categories and examining where the model makes mistakes.</p></div><div class="detail-meta"><span class="mono">Text assignment</span><strong>PhoBERT Base v2</strong><p>207,375 articles · 19 categories<br>Seven epochs · independent test</p></div></section>
-<div class="detail-layout"><aside class="detail-aside" aria-label="On this page"><span class="mono">On this page</span><a href="#overview">01 · Overview</a><a href="#requirements">02 · Requirements</a><a href="#approach">03 · Method</a><a href="#results">04 · Results</a><a href="#errors">05 · Category errors</a><a href="#deliverables">06 · Deliverables</a><a href="#team">07 · Project team</a></aside><div class="detail-content">
+<div class="detail-layout"><aside class="detail-aside" aria-label="On this page"><span class="mono">On this page</span><a href="#overview">01 · Overview</a><a href="#requirements">02 · Requirements</a><a href="#approach">03 · Method</a><a href="#results">04 · Results</a><a href="#errors">05 · Common errors</a><a href="#deliverables">06 · Deliverables</a><a href="#team">07 · Project team</a></aside><div class="detail-content">
 <section class="detail-section" id="overview"><h2>About the study</h2>
 <p>The classifier reads the headline and body of a Vietnamese news article and predicts its category.</p>
 <h3>Dataset source</h3>
@@ -22,9 +22,29 @@
 <p>Validation macro-F1 reached 0.9095 at epoch 7, up from 0.8847 at epoch 1.</p>
 <div class="small-links"><a class="text-link" href="../reports/text/notebook-evidence/metrics.json">Measured results ↗</a><a class="text-link" href="../reports/text/notebook-evidence/per_class_test.csv">Per-category metrics ↗</a></div>
 </section>
-<section class="detail-section" id="errors"><h2>Category-level errors</h2>
-<p>Sports has the highest F1 (0.9884), while Ethnicity and Religion has the lowest (0.8037). The most frequent error assigns 101 Law articles to Current Affairs.</p>
-<figure class="experiment-figure"><a href="../reports/text/figures/test_confusion_and_class_f1.png"><img src="../reports/text/figures/test_confusion_and_class_f1.png" alt="Row-normalized test confusion matrix and per-category F1 scores." loading="lazy"></a><figcaption>Test confusion matrix and F1 by category for the selected checkpoint.</figcaption></figure></section>
+<section class="detail-section" id="errors">
+<h2>Common classification errors</h2>
+<p>PhoBERT misclassified 2,553 of the 31,106 test articles. Its most frequent mistake was to label a Law article as Current Affairs. The reverse mistake also occurred, but less often.</p>
+<div class="results-scroll">
+<table class="rubric"><caption>Five most frequent errors on the test set. Each row counts one direction.</caption>
+<thead><tr><th scope="col">Dataset category</th><th scope="col">PhoBERT prediction</th><th scope="col">Articles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Law</th><td>Current Affairs</td><td>101</td></tr>
+<tr><th scope="row">Current Affairs</th><td>Law</td><td>75</td></tr>
+<tr><th scope="row">Consumer Market</th><td>Business</td><td>75</td></tr>
+<tr><th scope="row">Lifestyle</th><td>Travel</td><td>73</td></tr>
+<tr><th scope="row">Travel</th><td>Lifestyle</td><td>64</td></tr>
+</tbody></table>
+</div>
+<h3>Law articles predicted as Current Affairs</h3>
+<p>These three headlines appear among the test errors shown in the notebook. Two report local prosecutions, while the third announces a change to the appeals process. All three are filed under <span lang="vi">Pháp luật</span> (Law) in the dataset. PhoBERT predicted <span lang="vi">Thời sự</span> (Current Affairs) from the headline and article text.</p>
+<ul class="error-headlines" lang="vi">
+<li>Bán 16 thửa đất trái thẩm quyền, hai cựu lãnh đạo thôn bị khởi tố</li>
+<li>Khởi tố hai giám đốc ở Ninh Bình tội trốn thuế</li>
+<li>Từ 1/3, bị cáo có thể kháng cáo trên môi trường số</li>
+</ul>
+<figure class="experiment-figure"><a href="../reports/text/figures/test_confusion_and_class_f1.png"><img src="../reports/text/figures/test_confusion_and_class_f1.png" alt="Row-normalized test confusion matrix alongside F1 scores for the 19 news categories." loading="lazy"></a><figcaption>Rows are dataset categories and columns are predictions. The matrix shows the share of each category. For Law, 101 of 1,776 test articles (5.7%) fall in the Current Affairs column. Sports has the highest F1 (0.9884) and Ethnicity and Religion the lowest (0.8037).</figcaption></figure>
+</section>
 <section class="detail-section" id="deliverables"><h2>Notebook and report</h2><div class="deliverable-row"><div><strong>Notebook</strong><p>Corpus exploration, text preparation, PhoBERT fine-tuning, validation, test evaluation and plots.</p></div><div data-resource="notebook" data-label="Open notebook ↗"><a class="text-link" href="https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/text.ipynb">Open notebook ↗</a></div></div><div class="deliverable-row"><div><strong>PDF report</strong><p>Data preparation, the seven-epoch run, held-out test results and category-level errors.</p></div><div data-resource="report" data-label="Read report ↗"><a class="text-link" href="../reports/text/text.pdf">Read report ↗</a></div></div><div class="deliverable-row"><div><strong>Presentation video</strong></div><div data-resource="video" data-label="Watch presentation ↗"><span class="pending">Not yet published</span></div></div><div class="small-links"><a class="text-link" href="https://colab.research.google.com/github/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/text.ipynb">Open in Colab ↗</a></div></section>
 <section class="detail-section" id="team"><h2 data-group-name>CTG</h2><div class="detail-members"><div>Huỳnh Thành Đạt<small>2570161 · 50% contribution</small></div><div>Lương Minh Duy<small>2570083 · 50% contribution</small></div></div><div class="small-links"><a class="text-link" href="../index.html#team">Project members ↗</a><a class="text-link" href="../requirements.html">Full assignment brief ↗</a></div></section>
 </div></div><a class="next-assignment" href="image.html"><div><p>Next assignment · 03</p><h3>Image · CIFAR-100</h3></div><span aria-hidden="true">→</span></a></main><footer class="site-footer"><div class="container footer-inner"><a class="footer-brand" href="../index.html">PFDAV<span>.</span></a><p>CO5177 · Semester 261 · 2026–2027</p><a href="#main">Back to top ↑</a></div></footer></body></html>

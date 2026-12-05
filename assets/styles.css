@@ -17,3 +17,19 @@
 
 /* Measured study figures retain their intrinsic aspect ratio. */
 .experiment-figure{margin:2rem 0}.experiment-figure img{display:block;width:100%;height:auto}.experiment-figure figcaption{margin-top:.8rem;font-size:.875rem;line-height:1.65;color:var(--muted,#657068)}
+
+.error-studies {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+  margin-top: 2rem;
+}
+.error-studies article { border-top: 1px solid var(--line); padding-top: 1rem; }
+.error-studies h3 { margin: 0 0 1rem; font-size: 1.25rem; }
+.error-studies img { display: block; width: 100%; height: auto; }
+.error-studies blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--rust); font: 1.4rem/1.45 var(--serif); }
+.error-studies p { margin: 1rem 0; }
+.error-headlines li { margin-bottom: .5rem; }
+@media (max-width: 800px) {
+  .error-studies { grid-template-columns: 1fr; }
+}
