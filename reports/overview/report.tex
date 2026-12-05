@@ -12,17 +12,17 @@
   {Huỳnh Thành Đạt & 2570161 · 50\%\\
    Lương Minh Duy & 2570083 · 50\%\\[0.5em]
    Giảng viên & Lê Thành Sách}
-  {tháng 11 năm 2026}
+  {tháng 12 năm 2026}
 
 \CourseAbstract{
-Báo cáo tổng hợp ba nghiên cứu phân loại của nhóm CTG. Trên UCI Adult, histogram gradient boosting đạt 87,48\% độ chính xác và 0,8185 macro-F1. Trên VietnamNet, PhoBERT fine-tuning với nội dung bài viết đạt 91,78\% trên tập test riêng, so với 80,90\% của Frozen PhoBERT + Logistic regression. Trên CIFAR-100, Swin-T full fine-tuning đạt 86,59\% accuracy, so với 78,98\% của ResNet18 cùng chế độ.
+Báo cáo tổng hợp ba nghiên cứu phân loại của nhóm CTG. Trên UCI Adult, histogram gradient boosting đạt 87,48\% độ chính xác và 0,8185 macro-F1. Trên VietnamNet, PhoBERT Base v2 đạt 91,79\% accuracy và 0,9107 macro-F1 trên tập test. Trên CIFAR-100, Swin-T full fine-tuning đạt trung bình 86,79\% accuracy, so với 78,75\% của ResNet18 cùng chế độ.
 
-Trong thí nghiệm Text, hai cách tiếp cận dùng chung danh sách bài và cách chia tập. Checkpoint và tham số hiệu chỉnh được chọn trên tập validation. Thí nghiệm Image huấn luyện lại sau khi loại ảnh trùng pixel giữa các tập.
+Trong thí nghiệm Text, checkpoint được chọn theo macro-F1 trên tập validation. Thí nghiệm Image huấn luyện lại sau khi loại ảnh trùng pixel giữa các tập.
 }
 
 \CourseOverview{
 Tabular & UCI Adult. So sánh mô hình phân loại thu nhập và đo đánh đổi precision–recall khi cân bằng lớp.\\
-Text & VietnamNet. So sánh PhoBERT fine-tuning với nội dung bài viết và các baseline chỉ dùng tiêu đề trên cùng tập test.\\
+Text & VietnamNet. Fine-tuning PhoBERT Base v2 để phân loại bài báo vào 19 chuyên mục và phân tích các nhóm lỗi trên tập test.\\
 Image & CIFAR-100. So sánh các chế độ fine-tuning ResNet18 và Swin-T về độ chính xác, thời gian và bộ nhớ.\\
 Tài liệu chi tiết & Notebook và báo cáo riêng trình bày dữ liệu, phương pháp, thiết lập và kết quả của từng bài.\\
 }
@@ -53,54 +53,40 @@ Gradient boosting tăng 2,24 điểm phần trăm độ chính xác so với log
 \section{Text — Phân loại chuyên mục VietnamNet}
 Bộ \href{https://huggingface.co/datasets/dathuynh1108/vietnamnet-news}{VietnamNet News} được công bố trên kho Hugging Face của học viên Huỳnh Thành Đạt. Các bài báo được thu thập bằng crawling từ các trang công khai của VietnamNet. Dữ liệu lưu trong 19 tệp Parquet; mỗi bản ghi có tiêu đề, nội dung, URL và nhãn chuyên mục. Từ 212.705 bản ghi nguồn, các bước kiểm tra loại 1.167 tiêu đề rỗng, 3.636 bản ghi thuộc nhóm trùng có nhãn mâu thuẫn và 527 bản ghi trùng còn lại. Toàn bộ 207.375 bài hợp lệ thuộc 19 chuyên mục được giữ để mô hình hóa, không lấy mẫu giới hạn theo lớp.
 
-Những bài trở thành cùng một đầu vào sau xử lý được giữ trong cùng tập để tránh trùng giữa train và test. Tập train gồm 145.162 bài báo; tập validation và tập test lần lượt gồm 31.107 và 31.106 bài. Mọi mô hình sử dụng cách chia dữ liệu này. URL và tên chuyên mục không được đưa vào đầu vào mô hình.
+Những bài có cùng chuỗi token đầu vào được giữ trong cùng tập. Tập train gồm 145.164 bài báo, tập validation và tập test lần lượt gồm 31.105 và 31.106 bài. Văn bản đầu vào lấy từ tiêu đề và nội dung bài. URL và nhãn chuyên mục chỉ phục vụ việc kiểm tra dữ liệu và huấn luyện có giám sát.
 
-Bốn baseline được sử dụng:
-\begin{itemize}
-\item \textbf{Majority baseline:} dự đoán chuyên mục phổ biến nhất trong tập train.
-\item \textbf{Word TF-IDF + Linear SVM:} kết hợp TF-IDF theo từ với SVM tuyến tính.
-\item \textbf{Character TF-IDF + Linear SVM:} kết hợp TF-IDF theo ký tự với SVM tuyến tính.
-\item \textbf{Frozen PhoBERT + Logistic regression:} trích đặc trưng bằng PhoBERT giữ nguyên trọng số, sau đó phân loại bằng logistic regression.
-\end{itemize}
-
-PhoBERT đọc tiêu đề cùng phần đầu và cuối bài, được tách từ bằng PyVi và giới hạn ở 256 token theo cách Head--Tail. PhoBERT sử dụng đầu phân loại 19 lớp và được fine-tuning cùng encoder trong bảy epoch bằng AdamW, learning rate $2\times10^{-5}$ và batch hiệu dụng 64. Learning rate tăng trong 200 bước warmup rồi giảm tuyến tính; checkpoint epoch 6 được chọn theo macro-F1 validation. Temperature và hệ số từng lớp được ước lượng trên validation trước khi đánh giá test.
+Hugging Face \code{AutoModelForSequenceClassification} nạp PhoBERT Base v2 với đầu phân loại chuẩn 19 lớp. Tiêu đề được ghép với nội dung đã rút gọn, tách từ bằng PyVi và giới hạn ở 256 token đầu vào, gồm token đặc biệt. Encoder và đầu phân loại được fine-tuning trong bảy epoch bằng cross-entropy có trọng số lớp. Checkpoint epoch 7 đạt macro-F1 validation cao nhất (0,9095) và được dùng để đánh giá tập test.
 
 \begin{table}[htbp]\centering
-\begin{tabularx}{\linewidth}{@{}Xrr@{}}\toprule
-Mô hình & Độ chính xác (\%) & Macro-F1\\\midrule
-Majority baseline & 6,00 & 0,0060\\
-Word TF-IDF + Linear SVM & 80,18 & 0,7836\\
-Character TF-IDF + Linear SVM & 80,27 & 0,7858\\
-Frozen PhoBERT + Logistic regression & 80,90 & 0,7931\\
-PhoBERT fine-tuning (argmax) & 91,79 & 0,9103\\
-PhoBERT fine-tuning + calibration & 91,78 & 0,9104\\\bottomrule
-\end{tabularx}
-\caption{Accuracy và macro-F1 của các mô hình trên 31.106 bài báo test của VietnamNet, với model seed 42.}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Mô hình & Accuracy (\%) & Macro-F1 & F1 có trọng số\\\midrule
+PhoBERT Base v2 & 91,79 & 0,9107 & 0,9180\\\bottomrule
+\end{tabular}
+\caption{Kết quả của checkpoint đã chọn trên 31.106 bài báo test của VietnamNet.}
 \end{table}
 
-PhoBERT fine-tuning cao hơn Frozen PhoBERT khoảng 10,88 điểm phần trăm accuracy. Hai cách tiếp cận khác nhau ở cả lượng văn bản đầu vào và việc cập nhật encoder, nên kết quả đánh giá toàn bộ phương pháp, chưa xác định riêng đóng góp của từng yếu tố.
-
-Hiệu chỉnh làm xác suất phù hợp hơn trên validation, nhưng ít thay đổi khả năng phân loại trên test: macro-F1 tăng nhẹ còn accuracy giảm nhẹ. Có 130 bài được sửa đúng và 131 bài từ đúng chuyển thành sai, tương ứng giảm ròng một bài đúng.
+Thể thao có F1 cao nhất (0,9884) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,8037). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (101 bài). Chiều ngược lại có 75 bài.
 
 \section{Image — Fine-tuning ResNet18 và Swin-T trên CIFAR-100}
-CIFAR-100 lấy từ \href{https://www.cs.toronto.edu/~kriz/cifar.html}{trang của Alex Krizhevsky, University of Toronto}, gồm 60.000 ảnh RGB $32\times32$ thuộc 100 lớp. Dữ liệu được đọc từ các tệp pickle \code{train}, \code{test} và \code{meta}. Ảnh trùng pixel chính xác được loại trước khi train, ưu tiên giữ ảnh trong test rồi validation. Các tập còn 44.976 ảnh train, 5.000 validation và 9.998 test.
+CIFAR-100 lấy từ \href{https://www.cs.toronto.edu/~kriz/cifar.html}{trang của Alex Krizhevsky, University of Toronto}, gồm 60.000 ảnh RGB $32\times32$ thuộc 100 lớp. Dữ liệu được đọc từ các tệp pickle \code{train}, \code{test} và \code{meta}. Tập train gốc được chia phân tầng theo nhãn bằng \code{train_test_split} với seed 2026. Sau đó loại các ảnh trùng pixel chính xác, ưu tiên giữ ảnh trong test rồi validation. Các tập còn 44.976 ảnh train, 5.000 validation và 9.998 test.
 
 Đầu vào được resize lên $96\times96$ để giữ chi phí vừa phải; đề bài khuyến nghị cạnh ngắn 128 px. Padding, random crop và random horizontal flip chỉ áp dụng cho train. Cả hai backbone dùng trọng số ImageNet pretrained và thay head thành 100 đầu ra. Ba chế độ lần lượt học head, mở khối cuối và cập nhật toàn bộ mô hình.
 
+\Needspace{4\baselineskip}
 Sáu cấu hình dùng AdamW, batch size 128 và 20 epoch. Learning rate ban đầu là $10^{-3}$ ở head-only, $10^{-4}$ ở partial/full rồi giảm theo cosine. Checkpoint có accuracy validation cao nhất được chọn trước khi đánh giá test; nếu hòa accuracy, ưu tiên cross-entropy thấp hơn.
 
 \begin{table}[htbp]\centering
 \begin{tabular}{@{}lrrr@{}}\toprule
 Kiến trúc & Head-only & Partial & Full\\\midrule
-ResNet18 & 61,08 & 74,18 & $78{,}98\pm0{,}34$\\
-Swin-T & 71,64 & 78,28 & $86{,}59\pm0{,}24$\\\bottomrule
+ResNet18 & 60,73 & 73,68 & $78{,}75\pm0{,}12$\\
+Swin-T & 71,51 & 78,20 & $86{,}79\pm0{,}38$\\\bottomrule
 \end{tabular}
-\caption{Accuracy test (\%) trên 9.998 ảnh CIFAR-100, trung bình qua seed 42, 43 và 44 sau 20 epoch. Cột full kèm SD mẫu. Full cho accuracy cao nhất ở cả hai kiến trúc.}
+\caption{Accuracy test (\%) trên 9.998 ảnh CIFAR-100, trung bình qua seed 42, 43 và 44 sau 20 epoch. Cột full kèm độ lệch chuẩn mẫu. Full cho accuracy cao nhất ở cả hai kiến trúc.}
 \end{table}
 
-Mở thêm backbone giúp cải thiện accuracy ở cả hai mô hình. Khi ghép cặp cùng seed, Swin-T full cao hơn ResNet18 full $7{,}61\pm0{,}42$ điểm phần trăm; macro-F1 trung bình tương ứng là 0,8658 và 0,7897. Trên RTX 5090 với số worker bằng 0, Swin-T full train mất $334{,}0\pm0{,}6$ giây, so với $229{,}1\pm0{,}1$ giây của ResNet18 full. Mức accuracy cao hơn đi kèm 1,46 lần thời gian và 5,11 lần peak memory.
+Accuracy tăng khi mở thêm tham số của backbone ở cả hai kiến trúc. Khi ghép cặp cùng seed, Swin-T full cao hơn ResNet18 full $8{,}03\pm0{,}28$ điểm phần trăm. Macro-F1 trung bình của hai mô hình lần lượt là 0,8678 và 0,7875. Trên RTX 5090 với số worker bằng 0, thời gian train của Swin-T full là $321{,}0\pm0{,}3$ giây, so với $216{,}7\pm0{,}3$ giây của ResNet18 full. Swin-T full dùng trung bình gấp 1,48 lần thời gian train và 5,09 lần bộ nhớ GPU đỉnh.
 
-Phân tích ảnh sai bổ sung góc nhìn ngoài accuracy. Swin-T full ở seed 42 sai 1.324 trong 9.998 ảnh test; 390 lỗi có confidence ít nhất 95\%. Các ví dụ streetcar thành bus và bicycle thành motorcycle cho thấy mô hình vẫn nhầm những lớp có hình dạng gần nhau. Confidence cao vì vậy chưa bảo đảm nhãn đúng.
+Swin-T full được chọn theo accuracy validation trung bình. Ở seed 42, mô hình phân loại sai 1.330 trong 9.998 ảnh test. Trong số ảnh dự đoán sai, 388 ảnh có xác suất dự đoán ít nhất 95\%, nên xác suất dự đoán cao vẫn đi kèm một số dự đoán sai.
 
 \section{Tài liệu của từng bài}
 \begin{itemize}

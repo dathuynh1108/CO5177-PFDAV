@@ -1,96 +1,80 @@
-% Kết quả từ notebook standalone: 18 lượt train, seed 42–44, 20 epoch.
 \section{Accuracy và macro-F1 trên test}
-Bảng~\ref{tab:new-image-results} trả lời câu hỏi: cập nhật thêm backbone có cải thiện phân loại CIFAR-100 hay không? Ở cả hai kiến trúc, partial tốt hơn head-only và full cho kết quả cao nhất. Swin-T full đạt $86{,}59\pm0{,}24$\% accuracy, còn ResNet18 full đạt $78{,}98\pm0{,}34$\%.
+Ở cả hai kiến trúc, cập nhật stage cuối cải thiện accuracy so với chỉ học lớp phân loại. Cập nhật toàn bộ backbone tiếp tục nâng accuracy và macro-F1.
 
 \begin{table}[htbp]\centering\small
-\setlength{\tabcolsep}{5pt}
 \begin{tabular}{lrr}\toprule
 Cấu hình & Accuracy test (\%) & Macro-F1\\\midrule
-ResNet18 head-only & $61{,}08\pm0{,}09$ & $0{,}6095\pm0{,}0007$\\
-ResNet18 partial & $74{,}18\pm0{,}25$ & $0{,}7418\pm0{,}0024$\\
-ResNet18 full & $78{,}98\pm0{,}34$ & $0{,}7897\pm0{,}0033$\\
-Swin-T head-only & $71{,}64\pm0{,}14$ & $0{,}7150\pm0{,}0015$\\
-Swin-T partial & $78{,}28\pm0{,}02$ & $0{,}7821\pm0{,}0005$\\
-Swin-T full & $86{,}59\pm0{,}24$ & $0{,}8658\pm0{,}0025$\\
+ResNet18 head-only & $60{,}73\pm0{,}14$ & $0{,}6061\pm0{,}0018$\\
+ResNet18 partial & $73{,}68\pm0{,}14$ & $0{,}7367\pm0{,}0010$\\
+ResNet18 full & $78{,}75\pm0{,}12$ & $0{,}7875\pm0{,}0012$\\
+Swin-T head-only & $71{,}51\pm0{,}10$ & $0{,}7138\pm0{,}0010$\\
+Swin-T partial & $78{,}20\pm0{,}22$ & $0{,}7813\pm0{,}0022$\\
+Swin-T full & $86{,}79\pm0{,}38$ & $0{,}8678\pm0{,}0039$\\
 \bottomrule\end{tabular}
-\caption{Accuracy và macro-F1 trên 9.998 ảnh test CIFAR-100, trung bình $\pm$ SD mẫu qua seed 42, 43 và 44. Full fine-tuning cho kết quả cao nhất ở cả ResNet18 và Swin-T.}
+\caption{Accuracy và macro-F1 trên 9.998 ảnh test, trung bình $\pm$ độ lệch chuẩn mẫu qua seed 42, 43 và 44.}
 \label{tab:new-image-results}
 \end{table}
 
-Với ResNet18, mở khối cuối làm accuracy tăng 13,10 điểm phần trăm so với head-only. Cập nhật toàn bộ mô hình tăng thêm 4,80 điểm. Với Swin-T, hai bước tăng tương ứng là 6,63 và 8,31 điểm. Vì vậy, partial đã đem lại phần lớn mức tăng của ResNet18, còn Swin-T hưởng lợi nhiều hơn khi được điều chỉnh toàn bộ backbone.
+Với ResNet18, chuyển từ head-only sang partial tăng 12,95 điểm phần trăm accuracy, rồi chuyển sang full tăng thêm 5,07 điểm. Với Swin-T, hai mức tăng tương ứng là 6,68 và 8,59 điểm.
 
-Macro-F1 cho cùng thứ tự như accuracy. Cấu hình cải thiện tỷ lệ dự đoán đúng cũng cải thiện F1 trung bình theo lớp. Phần phân tích confusion matrix bên dưới xem cụ thể những lớp nào vẫn dễ bị nhầm.
-
-\section{Accuracy và cross-entropy qua 20 epoch}
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{notebook-evidence/figures/resnet18_curves.png}
-\caption{Accuracy và cross-entropy train/validation của ResNet18 ở ba chế độ fine-tuning qua 20 epoch. Đường là trung bình của seed 42, 43 và 44; vùng tô là $\pm$ SD mẫu. Full đạt validation accuracy cao hơn head-only và partial.}
+\section{Đường cong huấn luyện}
+\begin{figure}[p]\centering
+\includegraphics[width=\textwidth,height=.70\textheight,keepaspectratio]{notebook-evidence/figures/learning_curves.png}
+\caption{Accuracy và cross-entropy qua 20 epoch ở sáu cấu hình. Đường biểu diễn trung bình qua ba seed, vùng tô là $\pm$ độ lệch chuẩn mẫu.}
 \end{figure}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{notebook-evidence/figures/swin_t_curves.png}
-\caption{Accuracy và cross-entropy train/validation của Swin-T ở ba chế độ fine-tuning qua 20 epoch. Đường là trung bình của seed 42, 43 và 44; vùng tô là $\pm$ SD mẫu. Full duy trì validation accuracy cao nhất trong ba chế độ.}
-\end{figure}
+Ở epoch cuối, ResNet18 full đạt 99,10\% accuracy train và 79,17\% accuracy validation. Với Swin-T full, hai số đo tương ứng là 98,71\% và 87,27\%. Số đo train được tích lũy trong quá trình cập nhật tham số và có augmentation. Số đo validation dùng mô hình cố định sau mỗi epoch.
 
-Ở epoch cuối, ResNet18 full đạt 99,11\% accuracy train và 79,05\% trên validation; Swin-T full đạt 98,73\% và 86,62\%. Mô hình học rất tốt các ảnh train, trong khi ảnh validation vẫn khó hơn. Khoảng cách này là lý do cần theo dõi validation để chọn checkpoint. Số đo train được tích lũy trong lúc cập nhật tham số và có augmentation, còn validation được đo bằng mô hình cố định sau mỗi epoch.
-
-\section{Accuracy so với thời gian và bộ nhớ}
-So sánh cùng seed, Swin-T full cao hơn ResNet18 full $7{,}61\pm0{,}42$ điểm phần trăm accuracy. Độ lệch chuẩn ở đây được tính từ ba chênh lệch ghép cặp, giúp giữ nguyên seed khi đối chiếu hai kiến trúc.
+\section{Accuracy, thời gian và bộ nhớ}
+Khi ghép cặp cùng seed, Swin-T full cao hơn ResNet18 full $8{,}03\pm0{,}28$ điểm phần trăm accuracy. Độ lệch chuẩn được tính trên ba chênh lệch ghép cặp.
 
 \begin{table}[htbp]\centering\small
 \begin{tabular}{lrr}\toprule
-Cấu hình & Thời gian train (s) & Peak allocated memory (MiB)\\\midrule
-ResNet18 head-only & $197{,}5\pm0{,}7$ & $203{,}8\pm0{,}5$\\
-ResNet18 partial & $202{,}9\pm0{,}3$ & $300{,}4\pm0{,}0$\\
-ResNet18 full & $229{,}1\pm0{,}1$ & $472{,}0\pm0{,}0$\\
-Swin-T head-only & $230{,}0\pm0{,}0$ & $455{,}6\pm0{,}0$\\
-Swin-T partial & $247{,}7\pm0{,}4$ & $616{,}2\pm0{,}0$\\
-Swin-T full & $334{,}0\pm0{,}6$ & $2409{,}6\pm0{,}0$\\
+Cấu hình & Thời gian train (s) & Bộ nhớ cực đại (MiB)\\\midrule
+ResNet18 head-only & $183{,}8\pm0{,}7$ & $203{,}8\pm0{,}5$\\
+ResNet18 partial & $190{,}6\pm0{,}8$ & $300{,}4\pm0{,}0$\\
+ResNet18 full & $216{,}7\pm0{,}3$ & $472{,}7\pm1{,}3$\\
+Swin-T head-only & $216{,}7\pm0{,}2$ & $451{,}2\pm0{,}0$\\
+Swin-T partial & $234{,}5\pm0{,}1$ & $615{,}3\pm0{,}6$\\
+Swin-T full & $321{,}0\pm0{,}3$ & $2.404{,}6\pm2{,}2$\\
 \bottomrule\end{tabular}
-\caption{Chi phí train 20 epoch trên RTX 5090, batch size 128, số worker nạp dữ liệu bằng 0; trung bình $\pm$ SD mẫu qua seed 42, 43 và 44. Full dùng nhiều bộ nhớ hơn head-only ở cả hai kiến trúc.}
+\caption{Chi phí huấn luyện 20 epoch trên RTX 5090, batch size 128, số worker nạp dữ liệu bằng 0. Giá trị là trung bình $\pm$ độ lệch chuẩn mẫu qua ba seed. Bộ nhớ là mức cấp phát cực đại của PyTorch trên GPU.}
 \label{tab:new-image-cost}
 \end{table}
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{notebook-evidence/figures/accuracy_and_cost.png}
-\caption{Accuracy test và thời gian train 20 epoch của sáu cấu hình trên RTX 5090; accuracy là trung bình $\pm$ SD mẫu qua seed 42, 43 và 44. Swin-T full đạt 86,59\%, cao hơn ResNet18 full 7,61 điểm phần trăm, với thời gian train gấp 1,46 lần.}
+\caption{Accuracy test và thời gian train của sáu cấu hình. So với ResNet18 full, Swin-T full dùng 1,48 lần thời gian train và 5,09 lần bộ nhớ cấp phát cực đại.}
 \label{fig:image-accuracy-cost}
 \end{figure}
 
-Swin-T full mất trung bình 334,0 giây, so với 229,1 giây của ResNet18 full. Bộ nhớ cấp phát cực đại gấp 5,11 lần. Đây là mức chi phí đổi lấy accuracy cao hơn trong thiết lập này. Nếu ưu tiên bộ nhớ, head-only dùng ít nhất; nếu ưu tiên chất lượng dự đoán, full là lựa chọn tốt hơn trong cả hai kiến trúc.
-
-ResNet18 partial và Swin-T partial tốn thời gian chỉ nhiều hơn head-only lần lượt khoảng 2,7\% và 7,7\%. Thời gian đo bao gồm cả đọc ảnh và augmentation trong cùng tiến trình do số worker bằng 0. Vì vậy, giảm số tham số học không làm tổng thời gian giảm theo cùng tỷ lệ; các bước chuẩn bị dữ liệu vẫn phải thực hiện với mọi ảnh.
+Thời gian train bao gồm chuẩn bị dữ liệu và augmentation. Các bước này xử lý mọi ảnh train ở mỗi epoch, kể cả khi chỉ lớp phân loại được phép cập nhật.
 
 \section{Những cặp lớp dễ bị nhầm}
 \begin{figure}[htbp]\centering
-\includegraphics[width=.48\textwidth]{notebook-evidence/figures/resnet18_full-confusion.png}\hfill
-\includegraphics[width=.48\textwidth]{notebook-evidence/figures/swin_t_full-confusion.png}
-\caption{Confusion matrix trên test của ResNet18 full (trái) và Swin-T full (phải), trung bình qua seed 42, 43 và 44. Hàng là nhãn đúng, cột là nhãn dự đoán; màu biểu diễn số ảnh trung bình tại mỗi ô.}
+\includegraphics[width=\textwidth]{notebook-evidence/figures/confusion_matrices.png}
+\caption{Ma trận nhầm lẫn trên test, trung bình qua seed 42, 43 và 44. Hàng là lớp đúng, cột là lớp dự đoán. Màu biểu diễn số ảnh trung bình ở mỗi ô.}
 \end{figure}
 
-Đường chéo của confusion matrix ghi nhận dự đoán đúng. Các ô ngoài đường chéo cho biết mô hình nhầm từ lớp nào sang lớp nào. Bảng~\ref{tab:image-confusion-pairs} ghi tên và số lượng của bốn hướng nhầm nổi bật để dễ đọc hơn hình 100 lớp.
+Bảng~\ref{tab:image-confusion-pairs} đối chiếu hai mô hình full trên bốn hướng có số lỗi cao nhất ở Swin-T full. Số lỗi theo hướng cho biết lớp nào thường bị gán nhãn của một lớp khác.
 
 \begin{table}[htbp]\centering\small
 \begin{tabularx}{\textwidth}{@{}XXrr@{}}\toprule
-Nhãn đúng (hàng) & Nhãn dự đoán (cột) & ResNet18 full & Swin-T full\\\midrule
-oak\_tree (52) & maple\_tree (47) & 20,33 & 20,00\\
-maple\_tree (47) & oak\_tree (52) & 18,67 & 15,33\\
-woman (98) & girl (35) & 15,33 & 10,33\\
-girl (35) & woman (98) & 16,67 & 12,67\\
+Lớp đúng & Lớp dự đoán & ResNet18 full & Swin-T full\\\midrule
+oak\_tree & maple\_tree & 20,00 & 19,67\\
+maple\_tree & oak\_tree & 19,00 & 16,00\\
+girl & woman & 17,33 & 14,33\\
+girl & baby & 11,00 & 13,00\\
 \bottomrule\end{tabularx}
-\caption{Số lỗi trung bình trên test qua seed 42, 43 và 44 tại bốn hướng nhầm của hai mô hình full. Swin-T giảm lỗi ở cả bốn hướng, nhưng oak\_tree sang maple\_tree vẫn có khoảng 20 lỗi mỗi lượt. Chỉ số lớp bắt đầu từ 0.}
+\caption{Số ảnh dự đoán sai trung bình qua ba seed tại các ô ngoài đường chéo có giá trị lớn nhất của Swin-T full.}
 \label{tab:image-confusion-pairs}
 \end{table}
 
-Hai loại cây oak\_tree và maple\_tree vẫn khó phân biệt nhất trong các hướng này. Swin-T giảm lỗi ở cả hai chiều, nhưng mức giảm từ oak\_tree sang maple\_tree nhỏ. Với woman và girl, số lỗi giảm rõ hơn. Kết quả cho thấy phần accuracy tăng thêm của Swin-T đi cùng mức cải thiện khác nhau giữa các cặp lớp.
-
 \section{Dự đoán sai dù confidence cao}
-Hình~\ref{fig:image-errors} xem câu hỏi: mô hình tốt nhất theo validation còn mắc lỗi như thế nào? Swin-T full được chọn theo accuracy validation trung bình, sau đó lấy các dự đoán của seed 42. Trên test, lượt này dự đoán sai 1.324 ảnh và đúng 8.674 ảnh, tương ứng accuracy 86,76\%.
+Swin-T full có accuracy validation trung bình cao nhất. Ở seed 42, mô hình dự đoán sai 1.330 trong 9.998 ảnh test và đạt 86,70\% accuracy. Confidence là xác suất softmax của lớp dự đoán. Trung bình confidence ở nhóm dự đoán đúng là 97,14\%, còn nhóm sai là 77,45\%. Trong nhóm sai có 388 ảnh đạt confidence từ 95\% trở lên.
 
 \begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{notebook-evidence/figures/error_gallery.png}
-\caption{12 lỗi có confidence cao nhất của Swin-T full, seed 42, trên test CIFAR-100. Mô hình sai 1.324/9.998 ảnh (13,24\%), trong đó 390 ảnh sai có confidence từ 95\% trở lên. Confidence cao vẫn có thể đi kèm nhãn sai; giá trị 100,0\% trên hình là kết quả làm tròn.}
+\includegraphics[width=.88\textwidth]{notebook-evidence/figures/error_gallery.png}
+\caption{12 lỗi có confidence cao nhất của Swin-T full, seed 42. Tỷ lệ ảnh dự đoán sai của lượt này là 13,30\%. Nhãn ở mỗi ảnh ghi lớp đúng, lớp dự đoán và confidence đã làm tròn.}
 \label{fig:image-errors}
 \end{figure}
-
-Các ví dụ gồm streetcar bị nhận thành bus, bicycle thành motorcycle và bowl thành cup. Những cặp này có hình dạng hoặc bối cảnh gần nhau trong ảnh nhỏ. Confidence là xác suất softmax của lớp dự đoán, được tính từ logit của mô hình. Trung bình confidence ở ảnh đúng là 97,03\%, còn ở ảnh sai là 76,94\%. Nhóm sai nhìn chung ít tự tin hơn, nhưng vẫn có 390 lỗi vượt ngưỡng 95\%. Vì vậy, chỉ dùng confidence cao để chấp nhận dự đoán sẽ bỏ sót một phần lỗi.

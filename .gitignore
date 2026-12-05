@@ -39,10 +39,9 @@ reports/**/report.pdf
 /reports/text/notebook-evidence/*
 !/reports/text/notebook-evidence/figures/
 !/reports/text/notebook-evidence/metrics.json
-!/reports/text/notebook-evidence/headline-baselines/
-/reports/text/notebook-evidence/headline-baselines/*
-!/reports/text/notebook-evidence/headline-baselines/metrics.json
-!/reports/text/notebook-evidence/headline-baselines/model_comparison.csv
+!/reports/text/notebook-evidence/settings.json
+!/reports/text/notebook-evidence/per_class_test.csv
+!/reports/text/notebook-evidence/confusion_matrix_test.csv
 /reports/tabular/notebook-evidence/*
 !/reports/tabular/notebook-evidence/metrics.json
 !/reports/tabular/notebook-evidence/training_numeric_summary.csv

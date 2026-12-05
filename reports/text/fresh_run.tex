@@ -1,11 +1,10 @@
 \chapter{Bài toán và dữ liệu}
-\section{Mục tiêu}
-Mục tiêu là xác định chuyên mục của một bài báo VietnamNet. Thực nghiệm so sánh hai cách khai thác văn bản: các baseline chỉ đọc tiêu đề, còn PhoBERT được fine-tuning với cả tiêu đề và nội dung. Ngoài kết quả chung, báo cáo xem xét các chuyên mục khó phân loại và tác động của hiệu chỉnh xác suất. Mô hình được chọn trên validation rồi đánh giá trên test.
+Mục tiêu là xác định chuyên mục của một bài báo VietnamNet từ tiêu đề và nội dung. Thực nghiệm huấn luyện PhoBERT Base v2, so sánh các checkpoint theo từng epoch trên tập validation và phân tích các lỗi trên tập test sau khi chọn checkpoint.
 
 \section{Nguồn và làm sạch dữ liệu}
-Bộ dữ liệu VietnamNet News được thu thập bằng crawling từ các trang bài báo công khai của VietnamNet và công bố trên \href{https://huggingface.co/datasets/dathuynh1108/vietnamnet-news}{kho Hugging Face của học viên Huỳnh Thành Đạt} \cite{vietnamnet}. Dữ liệu gồm 212.705 bài báo thuộc 19 chuyên mục, lưu trong 19 tệp Parquet theo chuyên mục. Mỗi bản ghi có bốn trường: \code{title} (tiêu đề), \code{content} (nội dung), \code{url} (đường dẫn bài báo) và \code{class} (nhãn chuyên mục).
+Bộ dữ liệu VietnamNet News được thu thập bằng crawling từ các trang bài báo công khai của VietnamNet và công bố trên \href{https://huggingface.co/datasets/dathuynh1108/vietnamnet-news}{kho Hugging Face của học viên Huỳnh Thành Đạt} \cite{vietnamnet}. Dữ liệu gốc gồm 212.705 bài báo trong 19 tệp Parquet theo chuyên mục. Mỗi bản ghi có bốn trường gồm \code{title} (tiêu đề), \code{content} (nội dung), \code{url} (đường dẫn) và \code{class} (nhãn chuyên mục).
 
-Tiêu đề và nội dung được chuẩn hóa Unicode NFC và khoảng trắng. URL được chuẩn hóa, bỏ query và fragment. Các bản ghi có cùng URL, cùng tiêu đề không phân biệt hoa thường hoặc cùng nội dung không rỗng được gộp thành nhóm; Nếu bài A trùng với bài B và bài B trùng với bài C, cả ba được xếp chung nhóm. Nhóm chứa nhiều nhãn chuyên mục bị loại toàn bộ vì chưa có cơ sở xác định nhãn đúng; mỗi nhóm còn lại giữ một bản ghi. Bảng~\ref{tab:text-cleaning} tóm tắt số bài ở từng bước.
+Tiêu đề và nội dung được chuẩn hóa Unicode NFC và khoảng trắng. Đường dẫn được chuẩn hóa và bỏ phần truy vấn và định danh đoạn trang. Cùng URL, cùng tiêu đề hoặc cùng nội dung không rỗng tạo thành một nhóm trùng. So khớp tiêu đề và nội dung không phân biệt hoa thường. Nếu bài A trùng với bài B và bài B trùng với bài C, cả ba thuộc cùng nhóm. Nhóm chứa nhiều nhãn bị loại toàn bộ. Mỗi nhóm còn lại giữ một bản ghi.
 
 \begin{table}[htbp]\centering
 \begin{tabularx}{\textwidth}{Xr}\toprule
@@ -16,229 +15,131 @@ Loại dòng thuộc nhóm có nhãn mâu thuẫn & 3.636\\
 Loại dòng trùng còn lại & 527\\
 Bài hợp lệ được sử dụng & 207.375\\\bottomrule
 \end{tabularx}
-\caption{Làm sạch toàn bộ dữ liệu trước khi chia tập. Các số bài bị loại ở ba bước là các phần rời nhau.}
+\caption{Số bài giữ lại sau khi làm sạch. Các số bài bị loại ở ba bước được đếm riêng.}
 \label{tab:text-cleaning}
 \end{table}
 
-Không giới hạn số bài theo chuyên mục. Bảy bài thiếu nội dung vẫn có tiêu đề hợp lệ và được giữ lại. Phân bố sau làm sạch còn mất cân bằng: Sức khỏe có 12.444 bài, còn Dân tộc -- Tôn giáo có 2.917 bài, chênh khoảng 4,27 lần. Accuracy cho biết tỷ lệ bài được phân loại đúng, nhưng có thể che khuất kết quả ở các lớp ít bài. Vì vậy, macro-F1, tức trung bình F1 của 19 lớp với trọng số bằng nhau, được dùng để chọn checkpoint; loss cũng được điều chỉnh theo tần suất lớp trong tập train.
+Bảy bài có nội dung rỗng vẫn có tiêu đề hợp lệ và được giữ lại. Sức khỏe có 12.444 bài, gấp 4,27 lần Dân tộc -- Tôn giáo với 2.917 bài. Macro-F1 tính trung bình F1 trên 19 chuyên mục với trọng số bằng nhau, vì vậy mỗi chuyên mục đóng góp như nhau khi chọn checkpoint.
 
-\begin{figure}[!ht]\centering
+\begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{figures/eda.png}
-\caption{Phân bố chuyên mục trước và sau làm sạch, cùng độ dài nội dung trước rút gọn. Toàn bộ bài hợp lệ được sử dụng; sự chênh lệch số mẫu giữa các chuyên mục vẫn được giữ lại.}
+\caption[Phân bố chuyên mục và độ dài nội dung]{Số bài theo chuyên mục trước và sau làm sạch (trái) và tỷ lệ của từng khoảng độ dài nội dung trên 207.375 bài hợp lệ (phải). Khoảng độ dài đếm đơn vị phân cách bằng khoảng trắng. Có 176.072 bài (84,9\%) có nội dung vượt 300 đơn vị.}
 \label{fig:text-eda}
 \end{figure}
 
-\section{Chia tập theo nhóm đầu vào}
-Chuẩn hóa văn bản và giới hạn token có thể khiến các bài khác nhau ở dữ liệu nguồn trở thành cùng một đầu vào mô hình. Vì vậy, các bài có cùng chuỗi token cuối cùng của tiêu đề tối đa 128 token hoặc cùng đầu vào Head--Tail của bài báo 256 token được gộp vào cùng nhóm. Quy tắc gộp nhóm áp dụng cho cả đầu vào của baseline và PhoBERT fine-tuning.
+\section{Chuẩn bị văn bản và chia tập}
+Thân bài có độ dài trung vị 608 đơn vị phân cách bằng khoảng trắng, trước bước tách từ tiếng Việt. Với thân bài vượt 300 đơn vị, giữ 220 đơn vị đầu và 80 đơn vị cuối rồi ghép với tiêu đề. Văn bản ghép được chuyển sang chữ thường, bỏ dấu câu và chữ số ASCII, chuẩn hóa khoảng trắng và tách từ bằng PyVi \cite{pyvi}.
 
-Sau khi gộp, dữ liệu có 207.108 nhóm đầu vào, trong đó 50 nhóm chứa nhiều bài; nhóm lớn nhất có 39 bài. Mọi bài trong cùng nhóm được đưa vào một tập để tránh xuất hiện cùng đầu vào ở cả train và test.
+Chuỗi dài hơn 254 subword token chỉ giữ 127 token đầu và 127 token cuối. Hai token đặc biệt đánh dấu biên chuỗi cho giới hạn 256 token. Các chuỗi ngắn dùng padding và attention mask.
 
-StratifiedGroupKFold chia dữ liệu thành 20 phần với seed 2026, đồng thời giữ phân bố chuyên mục gần nhau giữa các phần. Trong đó, 14 phần dành cho train, ba phần cho validation và ba phần cho test. Ba tập lần lượt có 145.162, 31.107 và 31.106 bài, tương ứng khoảng 70/15/15. Tất cả mô hình dùng chung cách chia này.
+Các bài có cùng chuỗi token đầu vào được giữ trong cùng một nhóm.
+Phương pháp \code{StratifiedGroupKFold} chia 207.108 nhóm thành 20 phần với seed 2026, giữ tỷ lệ nhãn gần nhau. Chia 14 phần cho train, ba phần cho validation và ba phần cho test, tương ứng 145.164, 31.105 và 31.106 bài.
 
-Giới hạn độ dài giúp giảm chi phí xử lý nhưng làm mất một phần văn bản. Cửa sổ 220 từ đầu và 80 từ cuối áp dụng cho 84,9\% bài; Head--Tail ở mức subword áp dụng cho 47,0\% bài.
-\begin{figure}[!t]\centering
-\includegraphics[width=.98\textwidth]{figures/input_lengths_before_after.png}
-\caption{Độ dài nội dung và chuỗi subword trước, sau khi chọn cửa sổ Head--Tail. Các đường phân phối cho thấy phần lớn bài vượt giới hạn xử lý ở ít nhất một bước.}
+\begin{figure}[H]\centering
+\includegraphics[width=.96\textwidth]{figures/input_lengths_before_after.png}
+\caption[Giới hạn 254 token văn bản]{Sau khi ghép tiêu đề và nội dung đã rút gọn, 97.439 chuỗi (47,0\%) vượt 254 token văn bản. Nửa phải chỉ tính các chuỗi vượt giới hạn. Số token bị bỏ ở nhóm này có trung vị là 16.}
 \label{fig:text-input-lengths}
 \end{figure}
 
-\chapter{Phương pháp và thiết lập}
-\section{PhoBERT và hàm mất mát}
-PhoBERT đã được pretrained trên văn bản tiếng Việt \cite{phobert}. Thực nghiệm dùng PhoBERT Base v2 và bổ sung đầu phân loại 19 lớp theo kiến trúc RoBERTa \cite{phobert-v2}. Encoder biến văn bản thành các vector chứa thông tin ngữ cảnh; đầu phân loại tính một điểm số (logit) cho mỗi chuyên mục. Khi fine-tuning, cả encoder và đầu phân loại đều được cập nhật theo nhãn bài báo.
+\chapter{Mô hình và huấn luyện}
+\section{PhoBERT với đầu phân loại 19 lớp}
+PhoBERT được pretrained trên văn bản tiếng Việt \cite{phobert}. Thực nghiệm dùng checkpoint \code{vinai/phobert-base-v2} \cite{phobert-v2}. Lớp \code{AutoModelForSequenceClassification} của Transformers nạp checkpoint với \code{num_labels=19}. Bộ mã hóa tạo biểu diễn theo ngữ cảnh và đầu phân loại chuẩn của RoBERTa tạo vector $z\in\mathbb{R}^{19}$ chứa các logit. Hai phần được cập nhật đồng thời khi fine-tuning.
 
-Để tăng vai trò của các chuyên mục ít bài, cross-entropy sử dụng trọng số lớp tính từ tập train:
-
+Cross-entropy có trọng số lớp tăng đóng góp của các chuyên mục ít bài trong quá trình tối ưu. Với $N$ bài train và $m_c$ bài train thuộc chuyên mục $c$, trọng số là $w_c=N/(19m_c)$. Với nhãn đúng $y_i$, loss trên batch $B$ là trung bình có trọng số của negative log-likelihood.
 \[
-w_c=\frac{N_{\mathrm{train}}}{K n_c},\qquad K=19,
+\mathcal{L}_B=-\frac{\sum_{i\in B} w_{y_i}\log p_\theta(y_i\mid x_i)}{\sum_{i\in B} w_{y_i}},
+\qquad
+p_\theta(y_i\mid x_i)=\frac{\exp z_{i,y_i}}{\sum_{k=1}^{19}\exp z_{i,k}}.
 \]
-trong đó $n_c$ là số bài thuộc lớp $c$ trong tập train. Cross-entropy trên batch $B$ dùng trung bình có trọng số:
+
+Khi đánh giá, nhãn dự đoán là lớp có logit lớn nhất, $\widehat y_i=\arg\max_c z_{i,c}$. Accuracy là tỷ lệ bài được dự đoán đúng. F1 của từng chuyên mục là trung bình điều hòa của precision và recall. Hai chỉ số tổng hợp khác nhau ở trọng số tính trung bình, với $n_c$ là số bài thuộc chuyên mục $c$ trong tập đánh giá.
 \[
-\mathcal{L}_B=-\frac{\sum_{i\in B}w_{y_i}\log p_\theta(y_i\mid x_i)}{\sum_{i\in B}w_{y_i}}.
+\mathrm{Macro\text{-}F1}=\frac{1}{19}\sum_{c=1}^{19} F1_c,
+\qquad
+\mathrm{Weighted\text{-}F1}=\frac{\sum_{c=1}^{19} n_c F1_c}{\sum_{c=1}^{19} n_c}.
 \]
-Theo công thức này, một lỗi ở lớp ít bài đóng góp vào loss nhiều hơn một lỗi ở lớp đông bài. Gradient được tích lũy từ hai batch, mỗi batch 32 bài báo, trước khi cập nhật trọng số. Nhờ vậy, mỗi bước cập nhật sử dụng thông tin từ 64 bài mà chỉ cần xử lý 32 bài trên GPU cùng lúc.
 
-\section{Biểu diễn Head--Tail}
-Tiêu đề cung cấp thông tin ngắn gọn về bài viết, còn nội dung bổ sung ngữ cảnh khi tiêu đề chưa đủ để xác định chuyên mục. Để giới hạn độ dài xử lý, mỗi đầu vào kết hợp tiêu đề với nội dung bài. Khi nội dung vượt 300 từ, chỉ giữ 220 từ đầu và 80 từ cuối; nội dung ngắn hơn được giữ nguyên. Văn bản được chuyển sang chữ thường, loại dấu câu và chữ số, chuẩn hóa khoảng trắng rồi tách từ bằng PyVi \cite{pyvi}. PhoBERT yêu cầu văn bản đã tách từ trước bước mã hóa subword \cite{phobert-v2}.
+\section{Thiết lập và lựa chọn checkpoint}
+Mỗi batch gồm 32 bài báo. AdamW cập nhật tham số sau mỗi batch với learning rate tối đa $2\times 10^{-5}$ và weight decay 0,01. Learning rate tăng dần trong 200 bước warmup rồi giảm tuyến tính. Gradient norm được giới hạn ở 1. Seed của mô hình là 42. Thiết bị và kiểu tính toán của lần chạy là NVIDIA GeForce RTX 5090 (32 GB), BF16.
 
-Với chuỗi vượt giới hạn đầu vào, Head--Tail giữ 127 subword token đầu và 127 token cuối, kèm hai token đặc biệt:
-\[
-x=\texttt{<s>}\Vert t_{1:127}\Vert t_{L-126:L}\Vert\texttt{</s>}.
-\]
-Chuỗi ngắn hơn được bổ sung padding. Attention mask đánh dấu vị trí văn bản thật để mô hình bỏ qua padding. Head--Tail đưa thông tin ở cả đầu và cuối bài vào giới hạn 256 token; đổi lại, phần giữa không được sử dụng. Việc loại chữ số cũng bỏ đi những thông tin như năm, giá tiền hoặc tỷ số.
-
-\section{Huấn luyện và lựa chọn checkpoint}
-Mô hình được huấn luyện trong bảy epoch trên toàn bộ tập train. AdamW cập nhật đồng thời encoder và đầu phân loại; learning rate nhỏ giúp điều chỉnh biểu diễn pretrained mà không thay đổi quá mạnh ngay từ đầu. Bảng dưới trình bày các tham số chính.
-\begin{table}[htbp]\centering
-\begin{tabularx}{\textwidth}{Xl}\toprule
-Tham số & Giá trị\\\midrule
-Mô hình / số lớp & PhoBERT Base v2 / 19\\
-Độ dài đầu vào & 256 token\\
-Optimizer & AdamW\\
-Learning rate ban đầu & $2\times10^{-5}$\\
-Weight decay & 0,01\\
-Warmup & 200 bước\\
-Batch size & 32 bài báo\\
-Gradient accumulation & 2 batch trước mỗi bước cập nhật\\
-Batch hiệu dụng & 64 bài báo mỗi bước cập nhật\\
-Số epoch & 7\\
-Tiêu chí chọn checkpoint & Macro-F1 validation lớn nhất\\
-Seed dữ liệu / mô hình & 2026 / 42\\
-GPU và kiểu tính toán & RTX 5090, BF16\\\bottomrule
-\end{tabularx}
-\caption{Thiết lập fine-tuning PhoBERT Base v2 trên VietnamNet trong bảy epoch, với model seed 42.}
-\end{table}
-
-Warmup tăng dần learning rate trong 200 bước đầu, giúp đầu phân loại mới bắt đầu học với các cập nhật nhỏ. Sau đó learning rate giảm tuyến tính về 0. Gradient norm được giới hạn ở 1 để hạn chế bước cập nhật quá lớn; bias và tham số LayerNorm không chịu weight decay.
-
-Sau mỗi epoch, mô hình được đánh giá trên validation. Checkpoint có macro-F1 cao nhất được giữ để đánh giá test; khi hòa, giữ checkpoint xuất hiện sớm hơn. Quá trình huấn luyện vẫn thực hiện đủ bảy epoch.
-
-Mô hình hoàn tất bảy epoch với 15.883 bước cập nhật trong 1.506,0 giây, tương đương 25,10 phút. Thời lượng gồm huấn luyện và đánh giá validation sau mỗi epoch, không gồm tải và chuẩn bị dữ liệu. Checkpoint epoch 6 được chọn với macro-F1 validation 0,908943.
-
-\section{Các baseline}
-Bốn baseline dùng cùng các bài trong tập train, validation và test với mô hình chính. Đầu vào văn bản của các baseline chỉ gồm tiêu đề:
-\begin{itemize}
-\item \textbf{Majority baseline:} luôn dự đoán chuyên mục xuất hiện nhiều nhất trong tập train.
-\item \textbf{Word TF-IDF + Linear SVM:} biểu diễn tiêu đề bằng TF-IDF theo từ với unigram và bigram, sau đó phân loại bằng SVM tuyến tính.
-\item \textbf{Character TF-IDF + Linear SVM:} sử dụng TF-IDF với n-gram ký tự dài 3--5 trong phạm vi từng từ, kết hợp SVM tuyến tính.
-\item \textbf{Frozen PhoBERT + Logistic regression:} giữ nguyên trọng số PhoBERT và mã hóa tiêu đề với độ dài tối đa 128 token. Vector đặc trưng 768 chiều được tính bằng trung bình các vector token có attention mask hợp lệ, rồi đưa vào logistic regression.
-\end{itemize}
-
-Majority baseline cho biết kết quả khi chỉ dựa vào tần suất nhãn. Hai SVM đánh giá mức độ phân biệt chuyên mục của từ và cụm ký tự trong tiêu đề; Frozen PhoBERT đánh giá biểu diễn pretrained khi encoder chưa được cập nhật theo nhãn chuyên mục. Từ vựng và IDF chỉ được học trên tập train, với tối đa 80.000 đặc trưng cho mỗi biểu diễn TF-IDF. Hệ số $C$ của SVM và logistic regression được chọn trong $\{0{,}5;1;2\}$ theo macro-F1 trên tập validation.
-
-\section{Hiệu chỉnh trên validation}
-Với logits $z_{i,c}$, temperature scaling tạo xác suất
-\[
-p_{i,c}(T)=\frac{\exp(z_{i,c}/T)}{\sum_{k=1}^{K}\exp(z_{i,k}/T)},\qquad T>0.
-\]
-Negative log-likelihood (NLL) đo mức phạt khi mô hình gán xác suất thấp cho nhãn đúng. Temperature $T$ điều chỉnh độ tập trung của xác suất: $T$ lớn hơn làm xác suất bớt chênh lệch giữa các lớp. Tham số này được chọn trong $[0{,}5;5]$ để giảm negative log-likelihood trên validation. Tiếp theo, mỗi lớp nhận một hệ số $t_c$ để điều chỉnh điểm số tương đối. Hệ số được thử lần lượt cho từng lớp qua hai lượt, với 101 giá trị cách đều trong $[0{,}5;2]$; chỉ giữ thay đổi làm tăng F1 của lớp đó trên validation. Nhãn cuối cùng được chọn theo
-\[
-\widehat y_i=\arg\max_c\frac{p_{i,c}(T)}{t_c}.
-\]
-Chia cho $t_c$ nhỏ hơn sẽ tăng điểm tương đối của lớp $c$, nên có thể đổi nhãn dự đoán. Ngược lại, temperature riêng lẻ chỉ đổi độ tự tin và giữ nguyên lớp có điểm cao nhất. Checkpoint, temperature và các hệ số lớp đều được chọn bằng validation trước khi đánh giá trên test.
+Sau mỗi epoch, mô hình được đánh giá trên validation. Checkpoint có macro-F1 validation cao nhất được chọn. Nếu các điểm bằng nhau, giữ checkpoint ở epoch sớm hơn. Sau đủ bảy epoch, notebook nạp checkpoint này để đánh giá tập test.
 
 \chapter{Kết quả và phân tích}
-\section{Train loss và kết quả validation theo epoch}
+\section{Diễn biến qua bảy epoch}
 \begin{table}[htbp]\centering
 \begin{tabularx}{\textwidth}{rXXX}\toprule
-Epoch & Cross-entropy validation có trọng số & Accuracy validation & Macro-F1 validation\\\midrule
-1 & 0,3801 & 89,17\% & 0,8810 \\
-2 & 0,3242 & 90,57\% & 0,8963 \\
-3 & 0,3120 & 90,80\% & 0,8982 \\
-4 & 0,3458 & 91,43\% & 0,9063 \\
-5 & 0,3572 & 91,37\% & 0,9057 \\
-6 & 0,4005 & 91,62\% & 0,9089 \\
-7 & 0,4165 & 91,60\% & 0,9084 \\
-\bottomrule\end{tabularx}
-\caption{Cross-entropy có trọng số lớp, accuracy và macro-F1 validation của PhoBERT Base v2 sau mỗi epoch ở seed 42.}
+Epoch & Train loss & Accuracy validation & Macro-F1 validation\\\midrule
+1 & 0,6434 & 89,49\% & 0,8847 \\
+2 & 0,2853 & 90,21\% & 0,8934 \\
+3 & 0,1922 & 91,18\% & 0,9039 \\
+4 & 0,1299 & 91,11\% & 0,9040 \\
+5 & 0,0874 & 91,48\% & 0,9081 \\
+6 & 0,0574 & 91,54\% & 0,9079 \\
+7 & 0,0378 & 91,66\% & 0,9095 \\
+\bottomrule
+\end{tabularx}
+\caption{Loss và điểm validation sau từng epoch.}
 \label{tab:text-epochs}
 \end{table}
 
-Macro-F1 validation đạt cao nhất ở epoch 6 rồi giảm nhẹ ở epoch 7. Trong khi đó, cross-entropy validation thấp nhất ở epoch 3 và tăng về cuối, dù train loss tiếp tục giảm. Mô hình học khớp tập train tốt hơn nhưng không cải thiện tương ứng trên validation.
-
-Hai chỉ số đo các mặt khác nhau: cross-entropy xét xác suất gán cho nhãn đúng, còn F1 xét nhãn được chọn. Vì tiêu chí lựa chọn là macro-F1, checkpoint epoch 6 được dùng cho các bước tiếp theo.
+Quá trình huấn luyện và đánh giá validation qua bảy epoch mất 37,75 phút. Train loss đi từ 0,6434 ở epoch đầu đến 0,0378 ở epoch cuối. Epoch 7 đạt macro-F1 validation cao nhất (0,9095). Chênh lệch macro-F1 validation giữa epoch được chọn và epoch đầu là 0,0247. Accuracy validation cao nhất ở epoch 7 (91,66\%).
 
 \begin{figure}[htbp]\centering
-\includegraphics[width=.98\textwidth]{figures/training_curves.png}
-\caption{Train loss trung bình và macro-F1 validation của PhoBERT Base v2 qua bảy epoch ở seed 42.}
+\includegraphics[width=\textwidth]{figures/training_curves.png}
+\caption{Train loss và macro-F1 validation qua bảy epoch. Vạch đứng đánh dấu checkpoint được chọn.}
 \end{figure}
 
 \section{Kết quả trên tập test}
-\begin{table}[htbp]\centering
-\begin{tabularx}{\textwidth}{Xrrr}\toprule
-Quy tắc dự đoán & Accuracy & Macro-F1 & Weighted-F1\\\midrule
-Argmax logits & 91,7862\% & 0,910280 & 0,917829\\
-Temperature và hệ số lớp & 91,7829\% & 0,910362 & 0,917786\\\bottomrule
-\end{tabularx}
-\caption[Kết quả trước và sau hiệu chỉnh bằng validation]{Accuracy, macro-F1 và weighted-F1 test của PhoBERT Base v2 trước và sau hiệu chỉnh bằng validation, ở seed 42.}
-\label{tab:text-results}
-\end{table}
+Checkpoint epoch 7 phân loại đúng 28.553 trên 31.106 bài test. Accuracy đạt 91,79\%, macro-F1 đạt 0,9107 và F1 có trọng số theo số mẫu đạt 0,9180.
 
-Với $T=1,4531$, NLL validation giảm từ 0,3619 xuống 0,3042: xác suất dự đoán bớt tập trung quá mức và phù hợp hơn với nhãn validation. Khi thêm hệ số lớp, macro-F1 test tăng rất nhẹ, còn accuracy và weighted-F1 giảm nhẹ.
-
-Cụ thể, hiệu chỉnh sửa đúng 130 bài nhưng làm sai thêm 131 bài, khiến số bài đúng giảm từ 28.551 xuống 28.550. Như vậy, hiệu chỉnh cải thiện NLL trên validation nhưng chưa mang lại lợi ích phân loại rõ rệt trên test. Các thay đổi nhãn đến từ hệ số lớp, vì temperature riêng lẻ giữ nguyên nhãn argmax.
-
-\begin{figure}[!ht]\centering
-\includegraphics[width=.98\textwidth]{figures/calibration_comparison.png}
-\caption{Accuracy, macro-F1 và weighted-F1 trên test trước và sau hiệu chỉnh; NLL trên validation giảm từ 0,3619 xuống 0,3042. Thay đổi xác suất trên validation không tạo cải thiện phân loại rõ rệt trên test.}
-\label{fig:text-calibration}
-\end{figure}
-
-\section{Chất lượng theo chuyên mục}
 \begin{table}[htbp]\centering\small
 \begin{tabularx}{\textwidth}{Xrrrr}\toprule
-Chuyên mục & Số bài báo & Precision & Recall & F1\\\midrule
-Dân tộc -- Tôn giáo & 437 & 0,8131 & 0,7963 & 0,8046 \\
-Kinh doanh & 1.806 & 0,8432 & 0,8189 & 0,8309 \\
-Thị trường tiêu dùng & 1.347 & 0,8406 & 0,8263 & 0,8334 \\
-Đời sống & 1.826 & 0,8368 & 0,8450 & 0,8409 \\
-Thời sự & 1.761 & 0,8587 & 0,8626 & 0,8606 \\
-Ô tô -- Xe máy & 1.861 & 0,9759 & 0,9812 & 0,9786 \\
-Thế giới & 1.863 & 0,9725 & 0,9678 & 0,9701 \\
-Thể thao & 1.846 & 0,9876 & 0,9919 & 0,9897 \\
-\bottomrule\end{tabularx}
-\caption{Precision, recall và F1 test của PhoBERT Base v2 sau hiệu chỉnh ở các chuyên mục có F1 thấp và cao, với seed 42.}
+Chuyên mục & Số bài & Precision & Recall & F1\\\midrule
+Dân tộc -- Tôn giáo & 438 & 0,8037 & 0,8037 & 0,8037 \\
+Thị trường tiêu dùng & 1.347 & 0,8310 & 0,8248 & 0,8279 \\
+Đời sống & 1.827 & 0,8390 & 0,8440 & 0,8415 \\
+Thể thao & 1.848 & 0,9892 & 0,9876 & 0,9884 \\
+Ô tô -- Xe máy & 1.861 & 0,9693 & 0,9828 & 0,9760 \\
+Thế giới & 1.863 & 0,9692 & 0,9785 & 0,9738 \\
+\bottomrule
+\end{tabularx}
+\caption{Kết quả test ở ba chuyên mục có F1 thấp nhất và ba chuyên mục có F1 cao nhất.}
 \label{tab:text-classes}
 \end{table}
 
-Thể thao được phân loại tốt nhất, còn Dân tộc -- Tôn giáo có F1 thấp nhất. Tuy nhiên, lớp ít bài không phải nguyên nhân duy nhất của kết quả thấp: Kinh doanh có số bài test gần bằng Thể thao nhưng F1 thấp hơn rõ rệt. Điều này gợi ý cần xem thêm ranh giới nội dung giữa các chuyên mục. Weighted-F1 cao hơn macro-F1 cũng cho thấy kết quả tổng hợp thay đổi khi các lớp đông bài được tính trọng số lớn hơn.
+Thể thao có F1 cao nhất (0,9884) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,8037). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (101 bài). Chiều ngược lại có 75 bài.
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{figures/test_confusion_and_class_f1.png}
-\caption{Confusion matrix test chuẩn hóa theo hàng và F1 theo chuyên mục của PhoBERT Base v2 sau hiệu chỉnh ở seed 42. Hàng biểu diễn nhãn thật, cột biểu diễn nhãn dự đoán.}
+\caption{Ma trận nhầm lẫn test chuẩn hóa theo hàng và F1 theo chuyên mục. Hàng biểu diễn nhãn nguồn, cột biểu diễn nhãn dự đoán.}
 \label{fig:text-confusion}
 \end{figure}
 
-Lỗi phổ biến nhất là dự đoán Thời sự thành Pháp luật, với 89 bài; chiều ngược lại có 78 bài. Đời sống và Du lịch, cũng như Kinh doanh và Thị trường tiêu dùng, là các cặp dễ nhầm khác. Những hướng nhầm lẫn này cho thấy mô hình còn khó phân biệt một số chuyên mục gần nhau. Để xác định nguyên nhân cụ thể, cần đọc lại bài sai cùng nhãn nguồn và phần văn bản được đưa vào mô hình.
+\Needspace{12\baselineskip}
+Bảng dưới trích một bài từ mỗi hướng trong ba hướng nhầm xuất hiện nhiều nhất. Các nhãn nguồn và dự đoán được trích từ kết quả test.
 
-Bảng dưới trích ba bài dự đoán sai từ tập test, kèm nhãn nguồn và nhãn dự đoán sau hiệu chỉnh. Các ví dụ minh họa những chuyên mục có nội dung giao thoa; riêng tiêu đề chưa đủ để xác định toàn bộ ngữ cảnh của bài.
-\begin{table}[htbp]\centering\small
-\begin{tabularx}{\textwidth}{Xll}\toprule
-Tiêu đề & Nhãn đúng & Dự đoán \\\midrule
-Lật tẩy đường dây đầu tư tiền ảo ``siêu lời'', lừa đảo hơn 10.000 tỷ đồng & Thời sự & Pháp luật \\
-Cận cảnh vết nứt hở dài 4m tại chung cư có 1.800 người dân sống ở TPHCM & Thời sự & Bất động sản \\
-Thư viện điện tử vùng cao đến với thầy trò tỉnh Quảng Bình & Bạn đọc & Dân tộc -- Tôn giáo \\\bottomrule
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X*{2}{>{\raggedright\arraybackslash}p{2.45cm}}}\toprule
+Tiêu đề & Nhãn nguồn & Dự đoán\\\midrule
+Trùm giang hồ Mạnh 'gỗ' ở Thanh Hóa lĩnh án 10 năm tù & Pháp luật & Thời sự \\
+Mộc Châu - ‘Vành đai vàng sữa’ ở miền Bắc Việt Nam & Thị trường tiêu dùng & Kinh doanh \\
+Đề nghị truy tố Phó Đức Nam vì lừa đảo chiếm đoạt hơn 1.301 tỷ đồng & Thời sự & Pháp luật \\
+\bottomrule
 \end{tabularx}
-\caption{Ví dụ bài test bị phân loại sai bởi PhoBERT sau hiệu chỉnh.}
-\label{tab:text-errors}
+\caption{Ví dụ bài báo bị phân loại sai trong tập test.}
 \end{table}
 
-\section{So sánh các mô hình}
-Frozen PhoBERT + Logistic regression đạt kết quả tốt nhất trong bốn baseline. Hai SVM có chất lượng gần nhau: Character TF-IDF nhỉnh hơn trên test, còn Word TF-IDF nhỉnh hơn trên validation. Vì thứ tự thay đổi giữa hai tập, chưa có ưu thế rõ rệt cho một trong hai cách biểu diễn.
+Hai tiêu đề về bản án và đề nghị truy tố đều nhắc đến diễn biến tố tụng. Một bài mang nhãn nguồn Pháp luật và bài còn lại mang nhãn Thời sự. Tiêu đề về vùng sữa gợi chủ đề sản xuất và kinh doanh, phù hợp với hướng nhầm từ Thị trường tiêu dùng sang Kinh doanh.
 
-Validation chọn $C=1$ cho logistic regression và $C=0{,}5$ cho cả hai SVM. Kết quả đầy đủ được trình bày trong bảng và hình dưới đây.
 
-\begin{table}[htbp]\centering
-\begin{tabularx}{\textwidth}{Xrr}\toprule
-Mô hình & Accuracy test & Macro-F1 test\\\midrule
-Majority baseline & 6,0021\% & 0,005960\\
-Word TF-IDF + Linear SVM & 80,1839\% & 0,783550\\
-Character TF-IDF + Linear SVM & 80,2675\% & 0,785815\\
-Frozen PhoBERT + Logistic regression & 80,9040\% & 0,793118\\
-PhoBERT fine-tuning (argmax) & 91,7862\% & 0,910280\\
-PhoBERT fine-tuning + calibration & 91,7829\% & 0,910362\\\bottomrule
-\end{tabularx}
-\caption[Kết quả các mô hình]{Accuracy và macro-F1 của bốn baseline và PhoBERT Base v2 trên 31.106 bài báo test của VietnamNet, với model seed 42.}
-\label{tab:text-headline-comparison}
-\end{table}
-
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{figures/model_comparison.png}
-\caption{Accuracy và macro-F1 của các quy trình trên 31.106 bài báo test ở seed 42. PhoBERT fine-tuning dùng tiêu đề và nội dung đạt accuracy 91,78\% sau hiệu chỉnh, so với 80,90\% của Frozen PhoBERT dùng tiêu đề.}
-\label{fig:text-model-comparison}
-\end{figure}
-
-PhoBERT fine-tuning cao hơn baseline Frozen PhoBERT khoảng 10,88 điểm phần trăm accuracy. Kết quả ủng hộ việc khai thác thêm nội dung và điều chỉnh encoder theo chuyên mục. Tuy nhiên, hai phương pháp khác nhau ở cả đầu vào lẫn cách học, nên phép so sánh này chưa xác định riêng mức đóng góp của từng thay đổi.
-
-\chapter{Kết luận và giới hạn}
-PhoBERT fine-tuning đạt accuracy 91,79\% trên test và vượt bốn baseline chỉ dùng tiêu đề. Hiệu chỉnh bằng validation làm macro-F1 tăng rất nhẹ nhưng giảm một bài dự đoán đúng, nên không tạo cải thiện phân loại rõ rệt. Chênh lệch giữa các chuyên mục vẫn là vấn đề đáng chú ý hơn mức thay đổi do hiệu chỉnh.
-
-Thực nghiệm sử dụng một cách chia dữ liệu và một seed. Cần chạy thêm để đánh giá độ ổn định, đồng thời xem xét các bài gần trùng về nội dung và khả năng phân loại tin ở thời điểm khác. Hai lựa chọn tiền xử lý cần được đối chiếu riêng là Head--Tail, vốn bỏ phần giữa bài, và loại chữ số. Các hướng này chưa được thực nghiệm trong báo cáo.
+\section{Kết luận và giới hạn}
+Fine-tuning PhoBERT Base v2 với đầu phân loại chuẩn cho kết quả 91,79\% accuracy và 0,9107 macro-F1 trên test. Các chuyên mục có F1 chênh lệch dù dùng chung mô hình và quy trình tiền xử lý. Thực nghiệm dùng một seed và một cách chia tập, nên chưa ước lượng được biến động giữa các lần chạy. Kiểm tra trùng dựa trên chuỗi văn bản và token đầu vào chưa bao quát các bài gần trùng về nội dung. Giới hạn 256 token bỏ một phần nội dung dài và việc loại chữ số có thể làm mất thông tin như năm, giá tiền hoặc tỷ số.
 
 Phạm vi hỗ trợ AI được trình bày trong \href{https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/AI_USE_REPORT.md}{AI\_USE\_REPORT.md}.
 
 \begin{thebibliography}{4}\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
 \bibitem{vietnamnet} \emph{VietnamNet News}. Dữ liệu thu thập bằng crawling từ VietnamNet, công bố trên kho Hugging Face của học viên Huỳnh Thành Đạt. \url{https://huggingface.co/datasets/dathuynh1108/vietnamnet-news}.
-\bibitem{phobert} Dat Quoc Nguyen và Anh Tuan Nguyen. \emph{PhoBERT: Pre-trained language models for Vietnamese}. Trong \emph{Findings of the Association for Computational Linguistics: EMNLP 2020}, tr. 1037--1042, Association for Computational Linguistics, 2020. DOI: \href{https://doi.org/10.18653/v1/2020.findings-emnlp.92}{10.18653/v1/2020.findings-emnlp.92}. \url{https://aclanthology.org/2020.findings-emnlp.92/}.
+\bibitem{phobert} Dat Quoc Nguyen và Anh Tuan Nguyen. \emph{PhoBERT: Pre-trained language models for Vietnamese}. Trong \emph{Findings of the Association for Computational Linguistics: EMNLP 2020}, tr. 1037--1042, 2020. \url{https://aclanthology.org/2020.findings-emnlp.92/}.
 \bibitem{phobert-v2} VinAI Research. \emph{PhoBERT Base v2 model card}. \url{https://huggingface.co/vinai/phobert-base-v2}.
 \bibitem{pyvi} PyVi 0.1.1. \emph{Vietnamese word segmentation}. \url{https://pypi.org/project/pyvi/}.
 \end{thebibliography}

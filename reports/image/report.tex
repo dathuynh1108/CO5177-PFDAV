@@ -13,18 +13,18 @@
   {Huỳnh Thành Đạt & 2570161 · 50\%\\
    Lương Minh Duy & 2570083 · 50\%\\[0.5em]
    Giảng viên & Lê Thành Sách}
-  {tháng 11 năm 2026}
+  {tháng 12 năm 2026}
 
 \CourseAbstract{
-Thực nghiệm so sánh ResNet18 và Swin-T pretrained ImageNet ở ba mức fine-tuning trên CIFAR-100. Các ảnh trùng pixel chính xác được loại trước khi train; mỗi cấu hình chạy 20 epoch với ba seed. Swin-T full cho accuracy test cao nhất, đạt $86{,}59\pm0{,}24$\%. So với ResNet18 full, mức tăng là $7{,}61\pm0{,}42$ điểm phần trăm khi ghép cặp cùng seed. Đổi lại, thời gian train gấp 1,46 lần và peak memory gấp 5,11 lần. Phân tích ảnh sai cho thấy ngay cả cấu hình tốt nhất vẫn có nhiều lỗi với confidence cao.
+Thực nghiệm so sánh ResNet18 và Swin-T pretrained ImageNet ở ba mức fine-tuning trên CIFAR-100. Các ảnh trùng pixel chính xác được loại trước khi train. Mỗi cấu hình chạy 20 epoch với ba seed. Swin-T full đạt accuracy test cao nhất, $86{,}79\pm0{,}38$\%. So với ResNet18 full ở cùng seed, mức tăng là $8{,}03\pm0{,}28$ điểm phần trăm. Thời gian train gấp 1,48 lần và bộ nhớ GPU cấp phát cực đại gấp 5,09 lần.
 }
 
 \CourseOverview{
 Dữ liệu & CIFAR-100, 100 lớp; ảnh gốc $32\times32$, đầu vào $96\times96$.\\
 Split & 44.976 train, 5.000 validation, 9.998 test sau loại ảnh trùng chính xác.\\
 Mô hình & ResNet18 và Swin-T pretrained; head-only, partial và full fine-tuning.\\
-Kết quả chính & Swin-T full đạt $86{,}59\pm0{,}24$\% accuracy và $0{,}8658\pm0{,}0025$ macro-F1.\\
-Chi phí & Swin-T full dùng 1,46 lần thời gian và 5,11 lần peak memory của ResNet18 full.
+Kết quả chính & Swin-T full đạt $86{,}79\pm0{,}38$\% accuracy và $0{,}8678\pm0{,}0039$ macro-F1.\\
+Chi phí & Swin-T full dùng 1,48 lần thời gian và 5,09 lần bộ nhớ GPU cấp phát cực đại của ResNet18 full.
 }
 
 \CourseContents
@@ -40,26 +40,26 @@ CIFAR-100 do Đại học Toronto công bố, gồm 60.000 ảnh màu thuộc 10
 
 Ảnh gốc có kích thước $32\times32$; toàn bộ dữ liệu nguồn được đưa vào bước chia và loại trùng. Đề bài khuyến nghị, không bắt buộc, cạnh ngắn ít nhất 128 px \cite{assignment}. Thực nghiệm dùng đầu vào $96\times96$ cho cả hai kiến trúc và mọi mức fine-tuning để kiểm soát điều kiện so sánh. Kích thước này phóng lớn ảnh ba lần theo mỗi chiều và dùng ít điểm ảnh hơn đầu vào 128 px. Nội suy giúp tạo đầu vào phù hợp cho backbone nhưng không khôi phục chi tiết vốn thiếu ở ảnh gốc.
 
-Từ 50.000 ảnh train, phép chia phân tầng với seed 2026 ban đầu tạo 45.000 ảnh train và 5.000 ảnh validation. Trước khi train, các ảnh có nội dung pixel RGB giống hệt nhau được nhóm lại trong cả ba tập. Mỗi nhóm giữ một ảnh theo thứ tự ưu tiên test, validation, rồi train. Chính sách này loại 24 ảnh khỏi train và 2 khỏi test; validation không đổi. Tập cuối gồm 44.976/5.000/9.998 ảnh. Đối chiếu sau lọc xác nhận không còn nội dung RGB trùng chính xác giữa các tập.
+Từ 50.000 ảnh train chính thức, phép chia phân tầng theo nhãn với seed 2026 dùng \code{train\_test\_split} để tạo 45.000 ảnh train và 5.000 ảnh validation. Trước khi train, các ảnh có nội dung pixel RGB giống hệt nhau được nhóm lại trong cả ba tập. Mỗi nhóm giữ một ảnh theo thứ tự ưu tiên test, validation, rồi train. Thao tác loại 24 ảnh khỏi train, 0 khỏi validation và 2 khỏi test. Tập cuối gồm 44.976/5.000/9.998 ảnh. Đối chiếu sau lọc xác nhận không còn nội dung RGB trùng chính xác giữa các tập.
 
 \begin{table}[htbp]\centering\small
 \begin{tabular}{lrrrr}\toprule
 Kênh & Mean & SD & Min & Max\\\midrule
-R & 0,5074 & 0,2671 & 0 & 1\\
-G & 0,4869 & 0,2563 & 0 & 1\\
-B & 0,4412 & 0,2762 & 0 & 1\\\bottomrule
+R & 0,5070 & 0,2674 & 0 & 1\\
+G & 0,4864 & 0,2565 & 0 & 1\\
+B & 0,4409 & 0,2762 & 0 & 1\\\bottomrule
 \end{tabular}
-\caption{Thống kê pixel của 44.976 ảnh train CIFAR-100, sau loại trùng và trước resize, trên thang $[0,1]$. Kênh R có mean cao hơn B khoảng 0,0663; SD ba kênh nằm trong 0,2563–0,2762. Đây là thống kê mô tả, còn mô hình dùng normalization ImageNet.}
+\caption{Thống kê pixel của 44.976 ảnh train CIFAR-100, sau loại trùng và trước resize, trên thang $[0,1]$. Kênh R có mean cao hơn B khoảng 0,0661. SD ba kênh nằm trong 0,2565–0,2762. Đây là thống kê mô tả, còn mô hình dùng normalization ImageNet.}
 \label{tab:image-rgb}
 \end{table}
 
 \begin{figure}[htbp]\centering
-\includegraphics[width=.91\textwidth]{notebook-evidence/figures/class_distribution.png}
+\includegraphics[width=.91\textwidth]{notebook-evidence/figures/class_counts.png}
 \caption{Số ảnh của 100 lớp CIFAR-100 sau loại trùng pixel chính xác, với seed chia tập 2026. Mỗi lớp còn 441–450 ảnh train, 50 ảnh validation và 99–100 ảnh test; việc loại trùng giữ được phân bố lớp gần cân bằng.}
 \end{figure}
 
 \begin{figure}[htbp]\centering
-\includegraphics[width=.78\textwidth]{notebook-evidence/figures/training_examples.png}
+\includegraphics[width=.78\textwidth]{notebook-evidence/figures/rgb_examples.png}
 \caption{Mười ảnh RGB $32\times32$ từ tập train CIFAR-100 sau loại trùng, lấy mẫu với seed 2026. Ảnh nhỏ giữ được màu và hình dạng tổng thể nhưng nhiều chi tiết vật thể khó quan sát.}
 \end{figure}
 
@@ -68,14 +68,14 @@ B & 0,4412 & 0,2762 & 0 & 1\\\bottomrule
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{notebook-evidence/figures/augmentation_examples.png}
-\caption{Ảnh train CIFAR-100 trước xử lý và sau augmentation ở epoch 1–4, với seed train 42. Padding, random crop và horizontal flip thay đổi khung nhìn; kích thước đầu vào sau resize là $96\times96$.}
+\caption{Ảnh train CIFAR-100 trước xử lý và bốn biến thể do augmentation tạo ra với seed 42. Padding, random crop và horizontal flip thay đổi khung nhìn; kích thước đầu vào sau resize là $96\times96$.}
 \end{figure}
 
 Pixel được chuyển về $[0,1]$ rồi normalization theo từng kênh: $x_c^{\prime}=(x_c-\mu_c)/\sigma_c$, với $\mu=(0{,}485;0{,}456;0{,}406)$ và $\sigma=(0{,}229;0{,}224;0{,}225)$. Các hằng số ImageNet này đưa đầu vào về thang giá trị mà backbone pretrained sử dụng. Chúng được cố định cho mọi split.
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{notebook-evidence/figures/normalization_before_after.png}
-\caption{Phân phối giá trị R/G/B của một ảnh train CIFAR-100, lấy mẫu với seed 2026, trước và sau normalization ImageNet. Mean kênh R đổi từ 0,3746 thành $-0{,}4822$, SD từ 0,2284 thành 0,9974. Phép biến đổi thay đổi thang đo từng kênh; đầu ra có thể âm và không bị giới hạn trong $[0,1]$.}
+\caption{Phân phối giá trị R/G/B của một ảnh train CIFAR-100, lấy mẫu với seed 2026, trước và sau normalization ImageNet. Mean kênh R đổi từ 0,8387 thành 1,5444, SD từ 0,1336 thành 0,5832. Phép biến đổi thay đổi thang đo từng kênh; đầu ra có thể âm và không bị giới hạn trong $[0,1]$.}
 \end{figure}
 
 Augmentation chỉ áp dụng cho train. Validation dùng để chọn checkpoint sau mỗi epoch; test được giữ riêng và chỉ đánh giá khi toàn bộ 18 lượt train đã hoàn tất.
@@ -110,7 +110,7 @@ Full & ImageNet pretrained & Toàn bộ mô hình\\
 Head-only kiểm tra khả năng phân loại từ đặc trưng pretrained khi chỉ học ranh giới quyết định mới. Partial cho phép điều chỉnh đặc trưng ở khối cuối, còn full cho phép thích nghi ở mọi tầng. Các phần đóng băng được giữ ở chế độ đánh giá để không cập nhật thống kê BatchNorm hoặc kích hoạt stochastic depth trong những phần đó. Nhờ vậy, head-only thực sự giữ cố định backbone trong quá trình train.
 
 \section{Huấn luyện và đánh giá}
-Cả sáu cấu hình dùng cùng ngân sách 20 epoch và batch size 128. AdamW được dùng để cập nhật các tham số được phép học; learning rate giảm theo cosine trong suốt quá trình huấn luyện. Các tham số chính được tóm tắt trong bảng, còn checkpoint được chọn bằng kết quả validation sau mỗi epoch.
+Cả sáu cấu hình dùng cùng ngân sách 20 epoch và batch size 128. Mỗi lượt đặt seed PyTorch trước khi train và dùng một bộ sinh số ngẫu nhiên riêng để xáo trộn dữ liệu. AdamW được dùng để cập nhật các tham số được phép học; learning rate giảm theo cosine trong suốt quá trình huấn luyện. Các tham số chính được tóm tắt trong bảng, còn checkpoint được chọn bằng kết quả validation sau mỗi epoch.
 
 \begin{table}[htbp]\centering
 \begin{tabularx}{\textwidth}{Xl}\toprule
@@ -142,6 +142,7 @@ Thời gian train được cộng từ 20 epoch, gồm nạp dữ liệu, augmen
 \chapter{Kết quả và thảo luận}
 \input{new_study_section.tex}
 
+\Needspace{7\baselineskip}
 \section{Kết luận}
 Full fine-tuning cho accuracy cao nhất ở cả ResNet18 và Swin-T. Partial đã tăng đáng kể chất lượng so với chỉ học head, đặc biệt ở ResNet18. Swin-T full tiếp tục cải thiện rõ khi mở toàn bộ backbone và đạt kết quả tốt nhất trong sáu cấu hình.
 

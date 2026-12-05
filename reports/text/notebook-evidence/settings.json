@@ -1,0 +1,42 @@
+{
+  "dataset": "dathuynh1108/vietnamnet-news",
+  "data_revision": "d70a9601f36dcb1e5c534d30e2d3921c2ba16284",
+  "model": "vinai/phobert-base-v2",
+  "model_revision": "86cd7fd4c148980922ac11a2cf5e257f2ba639e1",
+  "split_seed": 2026,
+  "model_seed": 42,
+  "split_sizes": {
+    "train": 145164,
+    "test": 31106,
+    "validation": 31105
+  },
+  "epochs": 7,
+  "batch_size": 32,
+  "max_length": 256,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "warmup_steps": 200,
+  "device": "cuda",
+  "precision": "BF16",
+  "class_weights": {
+    "ban-doc": 0.8888099728147731,
+    "bao-ve-nguoi-tieu-dung": 2.8255216443475555,
+    "bat-dong-san": 0.8854108849595306,
+    "chinh-tri": 0.9087915458922077,
+    "cong-nghe": 0.9507479500144088,
+    "dan-toc-ton-giao": 3.743366254931793,
+    "doi-song": 0.8965278721328079,
+    "du-lich": 1.0766925769892601,
+    "giao-duc": 0.8841812899335482,
+    "kinh-doanh": 0.9065271151300177,
+    "oto-xe-may": 0.8797018452867921,
+    "phap-luat": 0.9213953842638434,
+    "suc-khoe": 0.8770761710843519,
+    "the-gioi": 0.8787911808506774,
+    "the-thao": 0.8868497418822738,
+    "thi-truong-tieu-dung": 1.2146598610994896,
+    "thoi-su": 0.929692203250887,
+    "tuan-viet-nam": 0.973151257969149,
+    "van-hoa-giai-tri": 0.8773783332930397
+  }
+}

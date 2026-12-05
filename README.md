@@ -9,7 +9,7 @@ Coursework for **Programming Foundations for Data Analysis and Visualization**, 
 | Study | Notebook | Report |
 | --- | --- | --- |
 | Tabular · UCI Adult | [Notebook](notebooks/tabular.ipynb) · [Colab](https://colab.research.google.com/github/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/tabular.ipynb) | [PDF](reports/tabular/tabular.pdf) |
-| Text · VietnamNet News | [Notebook](notebooks/text.ipynb) · [Colab](https://colab.research.google.com/github/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/text.ipynb) | [PDF](reports/text/text.pdf) |
+| Text · VietnamNet News / PhoBERT Base v2 | [Notebook](notebooks/text.ipynb) · [Colab](https://colab.research.google.com/github/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/text.ipynb) | [PDF](reports/text/text.pdf) |
 | Image · CIFAR-100 | [Notebook](notebooks/image.ipynb) · [Colab](https://colab.research.google.com/github/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/image.ipynb) | [PDF](reports/image/image.pdf) |
 
 Each notebook contains its own data preparation, models, training, evaluation and plots. Open a notebook in Jupyter or Colab and run its cells in order; the notebook does not import project code or require other repository files. Reports are written in Vietnamese; notebooks and the website use English. See [AI use disclosure](AI_USE_REPORT.md).
