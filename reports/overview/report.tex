@@ -15,7 +15,7 @@
   {tháng 12 năm 2026}
 
 \CourseAbstract{
-Báo cáo tổng hợp ba nghiên cứu phân loại của nhóm CTG. Trên UCI Adult, histogram gradient boosting đạt 87,48\% độ chính xác và 0,8185 macro-F1. Trên VietnamNet, PhoBERT Base v2 đạt 91,72\% accuracy và 0,9095 macro-F1 trên tập test. Trên Food-101, fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại.
+Báo cáo tổng hợp ba nghiên cứu phân loại của nhóm CTG. Trên UCI Adult, histogram gradient boosting đạt 87,48\% độ chính xác và 0,8185 macro-F1. Trên VietnamNet, PhoBERT Base v2 đạt 91,82\% accuracy và 0,9105 macro-F1 trên tập test. Trên Food-101, fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại.
 
 Trong thí nghiệm Text, checkpoint được chọn theo macro-F1 trên tập validation. Thí nghiệm Image giữ riêng tập test gốc của Food-101 và chọn checkpoint bằng macro-F1 trên validation.
 }
@@ -55,17 +55,17 @@ Bộ \href{https://huggingface.co/datasets/dathuynh1108/vietnamnet-news}{Vietnam
 
 Những bài có cùng chuỗi token đầu vào được giữ trong cùng tập. Tập train gồm 145.164 bài báo, tập validation và tập test lần lượt gồm 31.105 và 31.106 bài. Văn bản đầu vào lấy từ tiêu đề và nội dung bài. URL và nhãn chuyên mục chỉ phục vụ việc kiểm tra dữ liệu và huấn luyện có giám sát.
 
-Hugging Face \code{AutoModelForSequenceClassification} nạp PhoBERT Base v2 với đầu phân loại chuẩn 19 lớp. Tiêu đề được ghép với nội dung đã rút gọn, tách từ bằng PyVi và giới hạn ở 256 token đầu vào, gồm token đặc biệt. Encoder và đầu phân loại được fine-tuning trong bảy epoch bằng cross-entropy có trọng số lớp. Checkpoint epoch 7 đạt macro-F1 validation cao nhất (0,9105) và được dùng để đánh giá tập test.
+Hugging Face \code{AutoModelForSequenceClassification} nạp PhoBERT Base v2 với đầu phân loại chuẩn 19 lớp. Tiêu đề và toàn bộ nội dung bài được ghép lại, chuẩn hóa, tách từ bằng RDRSegmenter của VnCoreNLP và mã hóa thành subword token. Chuỗi vượt 254 token văn bản giữ 127 token đầu và 127 token cuối. Hai token đặc biệt đưa độ dài tối đa lên 256. Encoder và đầu phân loại được fine-tuning trong bảy epoch bằng cross-entropy có trọng số lớp. Checkpoint epoch 6 đạt macro-F1 validation cao nhất (0,9112) và được dùng để đánh giá tập test.
 
 \begin{table}[htbp]\centering
 \begin{tabular}{@{}lrrr@{}}\toprule
 Mô hình & Accuracy (\%) & Macro-F1 & F1 có trọng số\\\midrule
-PhoBERT Base v2 & 91,72 & 0,9095 & 0,9172\\\bottomrule
+PhoBERT Base v2 & 91,82 & 0,9105 & 0,9181\\\bottomrule
 \end{tabular}
 \caption{Kết quả của checkpoint đã chọn trên 31.106 bài báo test của VietnamNet.}
 \end{table}
 
-Thể thao có F1 cao nhất (0,9884) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,7945). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (101 bài). Chiều ngược lại có 76 bài.
+Thể thao có F1 cao nhất (0,9895) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,7986). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (95 bài). Chiều ngược lại có 79 bài.
 
 \section{Image — Phân loại món ăn trên Food-101}
 Food-101 gồm 101.000 ảnh chụp của 101 lớp món ăn. Dữ liệu được lấy từ \href{https://huggingface.co/datasets/ethz/food101}{kho Food-101 của ETH Zurich trên Hugging Face}. Tập train gốc được chia phân tầng để lấy validation. Tập test gốc, có tên \code{validation} trong kho Hugging Face, được dành riêng để đánh giá. Ảnh trùng với test bị loại khỏi nguồn train. Sau khi xử lý cả các nhóm trùng nội bộ, ba tập có 68.122 ảnh train, 7.570 ảnh validation và 25.250 ảnh test.

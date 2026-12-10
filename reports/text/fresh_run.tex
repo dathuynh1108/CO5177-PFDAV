@@ -22,13 +22,13 @@ Bài hợp lệ được sử dụng & 207.375\\\bottomrule
 Bảy bài có nội dung rỗng vẫn có tiêu đề hợp lệ và được giữ lại. Sức khỏe có 12.444 bài, gấp 4,27 lần Dân tộc -- Tôn giáo với 2.917 bài. Macro-F1 tính trung bình F1 trên 19 chuyên mục với trọng số bằng nhau, vì vậy mỗi chuyên mục đóng góp như nhau khi chọn checkpoint.
 
 \begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{figures/eda.png}
-\caption[Phân bố chuyên mục và độ dài nội dung]{Số bài theo chuyên mục trước và sau làm sạch (trái) và tỷ lệ của từng khoảng độ dài nội dung trên 207.375 bài hợp lệ (phải). Khoảng độ dài đếm đơn vị phân cách bằng khoảng trắng. Phần nội dung của 176.072 bài (84,9\%) được rút gọn.}
+\includegraphics[width=.94\textwidth]{figures/eda.png}
+\caption[Phân bố chuyên mục và độ dài nội dung]{Số bài theo chuyên mục trước và sau làm sạch (trái) và phân bố độ dài thân bài theo đơn vị phân cách bằng khoảng trắng trên 207.375 bài hợp lệ (phải).}
 \label{fig:text-eda}
 \end{figure}
 
 \section{Chuẩn bị văn bản và chia tập}
-Thân bài có độ dài trung vị 608 đơn vị phân cách bằng khoảng trắng, trước bước tách từ tiếng Việt. Với thân bài vượt 300 đơn vị, giữ 220 đơn vị đầu và 80 đơn vị cuối rồi ghép với tiêu đề. Văn bản ghép được chuyển sang chữ thường, bỏ dấu câu và chữ số ASCII, chuẩn hóa khoảng trắng và tách từ bằng PyVi \cite{pyvi}.
+Thân bài có trung vị 608 đơn vị phân cách bằng khoảng trắng. Văn bản ghép từ tiêu đề và toàn bộ nội dung được chuyển sang chữ thường, bỏ dấu câu và chữ số ASCII, chuẩn hóa khoảng trắng và tách từ bằng RDRSegmenter \cite{rdrsegmenter}. Tokenizer PhoBERT mã hóa toàn bộ chuỗi và đếm subword token trước khi cắt.
 
 Chuỗi dài hơn 254 subword token chỉ giữ 127 token đầu và 127 token cuối. Hai token đặc biệt đánh dấu biên chuỗi cho giới hạn 256 token. Các chuỗi ngắn dùng padding và attention mask.
 
@@ -36,14 +36,16 @@ Các bài có cùng chuỗi token đầu vào được giữ trong cùng một n
 Phương pháp \code{StratifiedGroupKFold} chia 207.108 nhóm thành 20 phần với seed 2026, giữ tỷ lệ nhãn gần nhau. Chia 14 phần cho train, ba phần cho validation và ba phần cho test, tương ứng 145.164, 31.105 và 31.106 bài.
 
 \begin{figure}[H]\centering
-\includegraphics[width=.96\textwidth]{figures/input_lengths_before_after.png}
-\caption[Giới hạn 254 token văn bản]{Sau khi ghép tiêu đề và nội dung đã rút gọn, 97.439 chuỗi (47,0\%) vượt 254 token văn bản. Nửa phải chỉ tính các chuỗi vượt giới hạn. Số token bị bỏ ở nhóm này có trung vị là 16.}
+\includegraphics[width=.92\textwidth]{figures/input_lengths_before_after.png}
+\caption[Giới hạn 254 token văn bản]{Sau khi tokenizer xử lý tiêu đề và toàn bộ nội dung, 176.814 chuỗi (85,3\%) vượt 254 token văn bản. Số token bị bỏ trong nhóm này có trung vị 299. Tổng cộng, bước cắt bỏ 73.012.556 trên 122.566.548 token văn bản (59,6\%).}
 \label{fig:text-input-lengths}
 \end{figure}
 
 \chapter{Mô hình và huấn luyện}
 \section{PhoBERT với đầu phân loại 19 lớp}
-PhoBERT được pretrained trên văn bản tiếng Việt \cite{phobert}. Thực nghiệm dùng checkpoint \code{vinai/phobert-base-v2} \cite{phobert-v2}. Lớp \code{AutoModelForSequenceClassification} của Transformers nạp checkpoint với \code{num_labels=19}. Bộ mã hóa tạo biểu diễn theo ngữ cảnh và đầu phân loại chuẩn của RoBERTa tạo vector $z\in\mathbb{R}^{19}$ chứa các logit. Hai phần được cập nhật đồng thời khi fine-tuning.
+PhoBERT được tiền huấn luyện trên văn bản tiếng Việt đã tách từ bằng RDRSegmenter \cite{phobert,phobert-v2}. Thực nghiệm dùng checkpoint \code{vinai/phobert-base-v2}.
+
+\code{AutoModelForSequenceClassification} nạp checkpoint với \code{num_labels=19}. Bộ mã hóa tạo biểu diễn theo ngữ cảnh. Đầu phân loại chuẩn của RoBERTa tạo vector $z\in\mathbb{R}^{19}$ chứa các logit. Hai phần được cập nhật đồng thời khi fine-tuning.
 
 Cross-entropy có trọng số lớp tăng đóng góp của các chuyên mục ít bài trong quá trình tối ưu. Với $N$ bài train và $m_c$ bài train thuộc chuyên mục $c$, trọng số là $w_c=N/(19m_c)$. Với nhãn đúng $y_i$, loss trên batch $B$ là trung bình có trọng số của negative log-likelihood.
 \[
@@ -69,20 +71,20 @@ Sau mỗi epoch, mô hình được đánh giá trên validation. Checkpoint có
 \begin{table}[htbp]\centering
 \begin{tabularx}{\textwidth}{rXXX}\toprule
 Epoch & Train loss & Accuracy validation & Macro-F1 validation\\\midrule
-1 & 0,6433 & 89,49\% & 0,8846 \\
-2 & 0,2843 & 90,16\% & 0,8921 \\
-3 & 0,1898 & 91,26\% & 0,9051 \\
-4 & 0,1279 & 91,34\% & 0,9066 \\
-5 & 0,0854 & 91,45\% & 0,9076 \\
-6 & 0,0567 & 91,52\% & 0,9086 \\
-7 & 0,0364 & 91,71\% & 0,9105 \\
+1 & 0,6347 & 89,20\% & 0,8837 \\
+2 & 0,2773 & 90,41\% & 0,8969 \\
+3 & 0,1870 & 91,56\% & 0,9092 \\
+4 & 0,1273 & 91,62\% & 0,9100 \\
+5 & 0,0838 & 91,61\% & 0,9099 \\
+6 & 0,0545 & 91,84\% & 0,9112 \\
+7 & 0,0341 & 91,76\% & 0,9107 \\
 \bottomrule
 \end{tabularx}
 \caption{Loss và điểm validation sau từng epoch.}
 \label{tab:text-epochs}
 \end{table}
 
-Quá trình huấn luyện và đánh giá validation qua bảy epoch mất 29,01 phút. Train loss đi từ 0,6433 ở epoch đầu đến 0,0364 ở epoch cuối. Epoch 7 đạt macro-F1 validation cao nhất (0,9105). Chênh lệch macro-F1 validation giữa epoch được chọn và epoch đầu là 0,0259. Accuracy validation cao nhất ở epoch 7 (91,71\%).
+Tổng thời gian huấn luyện và đánh giá validation qua bảy epoch là 46,02 phút. Train loss đi từ 0,6347 ở epoch đầu đến 0,0341 ở epoch cuối. Epoch 6 đạt macro-F1 validation cao nhất (0,9112). Chênh lệch macro-F1 validation giữa epoch được chọn và epoch đầu là 0,0275. Accuracy validation cao nhất ở epoch 6 (91,84\%).
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{figures/training_curves.png}
@@ -90,24 +92,24 @@ Quá trình huấn luyện và đánh giá validation qua bảy epoch mất 29,0
 \end{figure}
 
 \section{Kết quả trên tập test}
-Checkpoint epoch 7 phân loại đúng 28.529 trên 31.106 bài test. Accuracy đạt 91,72\%, macro-F1 đạt 0,9095 và F1 có trọng số theo số mẫu đạt 0,9172.
+Checkpoint epoch 6 phân loại đúng 28.563 trên 31.106 bài test. Accuracy đạt 91,82\%, macro-F1 đạt 0,9105 và F1 có trọng số theo số mẫu đạt 0,9181.
 
 \begin{table}[htbp]\centering\small
 \begin{tabularx}{\textwidth}{Xrrrr}\toprule
 Chuyên mục & Số bài & Precision & Recall & F1\\\midrule
-Dân tộc -- Tôn giáo & 438 & 0,7991 & 0,7900 & 0,7945 \\
-Thị trường tiêu dùng & 1.347 & 0,8370 & 0,8233 & 0,8301 \\
-Đời sống & 1.827 & 0,8342 & 0,8429 & 0,8386 \\
-Thể thao & 1.848 & 0,9881 & 0,9886 & 0,9884 \\
-Ô tô -- Xe máy & 1.861 & 0,9672 & 0,9817 & 0,9744 \\
-Thế giới & 1.863 & 0,9697 & 0,9785 & 0,9741 \\
+Dân tộc -- Tôn giáo & 438 & 0,8197 & 0,7785 & 0,7986 \\
+Thị trường tiêu dùng & 1.347 & 0,8275 & 0,8263 & 0,8269 \\
+Đời sống & 1.827 & 0,8590 & 0,8303 & 0,8444 \\
+Thể thao & 1.848 & 0,9871 & 0,9919 & 0,9895 \\
+Ô tô -- Xe máy & 1.861 & 0,9662 & 0,9823 & 0,9742 \\
+Thế giới & 1.863 & 0,9706 & 0,9742 & 0,9724 \\
 \bottomrule
 \end{tabularx}
 \caption{Kết quả test ở ba chuyên mục có F1 thấp nhất và ba chuyên mục có F1 cao nhất.}
 \label{tab:text-classes}
 \end{table}
 
-Thể thao có F1 cao nhất (0,9884) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,7945). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (101 bài). Chiều ngược lại có 76 bài.
+Thể thao có F1 cao nhất (0,9895) và Dân tộc -- Tôn giáo có F1 thấp nhất (0,7986). Hướng nhầm nhiều nhất là Pháp luật thành Thời sự (95 bài). Chiều ngược lại có 79 bài.
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{figures/test_confusion_and_class_f1.png}
@@ -121,18 +123,18 @@ Bảng dưới trích một bài từ mỗi hướng trong ba hướng nhầm xu
 \begin{table}[H]\centering\small
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X*{2}{>{\raggedright\arraybackslash}p{2.45cm}}}\toprule
 Tiêu đề & Nhãn nguồn & Dự đoán\\\midrule
-Trùm giang hồ Mạnh 'gỗ' ở Thanh Hóa lĩnh án 10 năm tù & Pháp luật & Thời sự \\
+Bán 16 thửa đất trái thẩm quyền, hai cựu lãnh đạo thôn bị khởi tố & Pháp luật & Thời sự \\
 Đề nghị truy tố Phó Đức Nam vì lừa đảo chiếm đoạt hơn 1.301 tỷ đồng & Thời sự & Pháp luật \\
-Chuyển tiền ra nước ngoài chỉ với ‘1 chạm’ & Thị trường tiêu dùng & Kinh doanh \\
+Sau 3 tuần du lịch Nam Phi, gia đình sốc nặng khi thấy nhà tan hoang & Đời sống & Du lịch \\
 \bottomrule
 \end{tabularx}
 \caption{Ví dụ bài báo bị phân loại sai trong tập test.}
 \end{table}
 
-Hai tiêu đề về bản án và đề nghị truy tố đều nhắc đến diễn biến tố tụng. Một bài mang nhãn nguồn Pháp luật và bài còn lại mang nhãn Thời sự. Tiêu đề về chuyển tiền đề cập một dịch vụ tài chính dành cho người tiêu dùng, gợi sự giao thoa giữa Thị trường tiêu dùng và Kinh doanh.
+Hai tiêu đề thuộc Pháp luật và Thời sự đều đề cập đến việc khởi tố hoặc đề nghị truy tố. Tiêu đề thuộc Đời sống mở đầu bằng chi tiết về chuyến du lịch Nam Phi rồi nêu tình trạng căn nhà khi gia đình trở về. Các ví dụ cho thấy tín hiệu chủ đề có thể xuất hiện ở nhiều chuyên mục.
 
 \section{Kết luận và giới hạn}
-Fine-tuning PhoBERT Base v2 với đầu phân loại chuẩn cho kết quả 91,72\% accuracy và 0,9095 macro-F1 trên test. Các chuyên mục có F1 chênh lệch dù dùng chung mô hình và quy trình tiền xử lý. Thực nghiệm dùng một seed và một cách chia tập, nên chưa ước lượng được biến động giữa các lần chạy. Kiểm tra trùng dựa trên chuỗi văn bản và token đầu vào chưa bao quát các bài gần trùng về nội dung. Giới hạn 256 token bỏ một phần nội dung dài và việc loại chữ số có thể làm mất thông tin như năm, giá tiền hoặc tỷ số.
+Fine-tuning PhoBERT Base v2 với đầu phân loại chuẩn cho kết quả 91,82\% accuracy và 0,9105 macro-F1 trên test. Các chuyên mục có F1 chênh lệch dù dùng chung mô hình và quy trình tiền xử lý. Thực nghiệm dùng một seed và một cách chia tập, nên chưa ước lượng được biến động giữa các lần chạy. Kiểm tra trùng dựa trên chuỗi văn bản và token đầu vào chưa bao quát các bài gần trùng về nội dung. Giới hạn 256 token có thể bỏ chi tiết ở giữa các bài dài và việc loại chữ số có thể làm mất thông tin như năm, giá tiền hoặc tỷ số.
 
 Phạm vi hỗ trợ AI được trình bày trong \href{https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/AI_USE_REPORT.md}{AI\_USE\_REPORT.md}.
 
@@ -140,5 +142,5 @@ Phạm vi hỗ trợ AI được trình bày trong \href{https://github.com/dath
 \bibitem{vietnamnet} \emph{VietnamNet News}. Dữ liệu thu thập bằng crawling từ VietnamNet, công bố trên kho Hugging Face của học viên Huỳnh Thành Đạt. \url{https://huggingface.co/datasets/dathuynh1108/vietnamnet-news}.
 \bibitem{phobert} Dat Quoc Nguyen và Anh Tuan Nguyen. \emph{PhoBERT: Pre-trained language models for Vietnamese}. Trong \emph{Findings of the Association for Computational Linguistics: EMNLP 2020}, tr. 1037--1042, 2020. \url{https://aclanthology.org/2020.findings-emnlp.92/}.
 \bibitem{phobert-v2} VinAI Research. \emph{PhoBERT Base v2 model card}. \url{https://huggingface.co/vinai/phobert-base-v2}.
-\bibitem{pyvi} PyVi 0.1.1. \emph{Vietnamese word segmentation}. \url{https://pypi.org/project/pyvi/}.
+\bibitem{rdrsegmenter} \emph{py-vncorenlp 0.1.4}. Giao diện Python cho VnCoreNLP. \url{https://pypi.org/project/py-vncorenlp/0.1.4/}.
 \end{thebibliography}
