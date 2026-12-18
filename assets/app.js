@@ -67,7 +67,7 @@
     });
   }
   if ('IntersectionObserver' in window) {
-    const links = [...document.querySelectorAll('#site-nav a[href^="#"]')];
+    const links = [...document.querySelectorAll('#site-nav a[href^="#"], .detail-aside a[href^="#"]')];
     const sections = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
