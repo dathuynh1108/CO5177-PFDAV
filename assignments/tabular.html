@@ -11,6 +11,7 @@
 <a href="#training">05 · Model selection</a>
 <a href="#results">06 · Test results</a>
 <a href="#errors">07 · Prediction errors</a>
+<a href="#extension">08 · Threshold comparison</a>
 <a href="#requirements">Requirements</a>
 <a href="#deliverables">Notebook & report</a>
 <a href="#team">Project team</a>
@@ -21,7 +22,7 @@
 <h2>Source records</h2>
 <h3>Read the census files</h3>
 <p>Each row describes one person. The last column indicates whether annual income exceeds $50,000. Scroll across the table to inspect all 15 columns.</p>
-<details class="cell" id="cell-1"><summary><span>In [1]</span> Install dependencies</summary><pre tabindex="0"><code>%pip install -q numpy pandas matplotlib "scikit-learn&gt;=1.4"</code></pre></details>
+<details class="cell" id="cell-1"><summary><span>In [1]</span> Install dependencies</summary><pre tabindex="0"><code>%pip install -q numpy==2.2.3 pandas==2.3.2 matplotlib==3.10.8 scikit-learn==1.8.0 scipy==1.17.0</code></pre></details>
 <details class="cell" id="cell-2"><summary><span>In [2]</span> Import libraries</summary><pre tabindex="0"><code>%matplotlib inline
 
 from io import BytesIO
@@ -52,7 +53,18 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
-from threadpoolctl import threadpool_limits</code></pre></details>
+from threadpoolctl import threadpool_limits
+import sys
+from pathlib import Path
+from hashlib import sha256
+import sklearn
+from scipy.stats.contingency import association
+from sklearn.base import clone
+from sklearn.inspection import permutation_importance
+from sklearn.model_selection import ParameterGrid, StratifiedKFold, cross_val_score
+from sklearn.metrics import precision_score, recall_score
+
+print(sys.version.split()[0], sklearn.__version__)</code></pre></details>
 <details class="cell" id="cell-3"><summary><span>In [3]</span> Set random seeds</summary><pre tabindex="0"><code>split_seed = 2026
 model_seed = 42
 logistic_c_values = [0.1, 1.0, 10.0]
@@ -66,9 +78,19 @@ plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.r
 ]
 
 dataset_url = "https://archive.ics.uci.edu/static/public/2/adult.zip"
-with urlopen(dataset_url, timeout=30) as response:
-    archive_bytes = BytesIO(response.read())
-
+cache = Path("build/adult.zip")
+if cache.exists():
+    payload = cache.read_bytes()
+else:
+    with urlopen(dataset_url, timeout=60) as response:
+        payload = response.read()
+expected = "7537312dd56c2b98035880805ce99e68183a30ee468aa5329d6df0fbb3cc21bb"
+if sha256(payload).hexdigest() != expected:
+    raise ValueError("Unexpected UCI archive. Verify the source and cache.")
+if not cache.exists():
+    cache.parent.mkdir(exist_ok=True)
+    cache.write_bytes(payload)
+archive_bytes = BytesIO(payload)
 source_parts = []
 with ZipFile(archive_bytes) as archive:
     for filename in ["adult.data", "adult.test"]:
@@ -83,7 +105,8 @@ raw = pd.concat(source_parts, ignore_index=True)
 raw["income"] = raw["income"].str.rstrip(".")
 
 print(f"{len(raw):,} rows and {len(raw.columns)} columns")
-display(raw.head())</code></pre></details>
+display(raw.head())
+assert raw.shape == (48842, 15) and raw.income.isin(income_labels).all()</code></pre></details>
 <pre class="stream" tabindex="0">48,842 rows and 15 columns</pre>
 <div class="output-wrap" tabindex="0" role="region" aria-label="First five records · 14 predictors and income"><table class="output-table"><caption>First five records · 14 predictors and income</caption>
 <thead>
@@ -358,7 +381,9 @@ split = pd.DataFrame({
     "rows": [len(train_ids), len(validation_ids), len(test_ids)],
 }, index=["train", "validation", "test"])
 
-display(split)</code></pre></details>
+display(split)
+assert len(set(train_ids) | set(validation_ids) | set(test_ids)) == len(adult) == split.rows.sum()
+assert not adult.duplicated(predictors).any()</code></pre></details>
 <div class="output-wrap" tabindex="0" role="region" aria-label="Records by split"><table class="output-table"><caption>Records by split</caption>
 <thead>
 <tr>
@@ -643,13 +668,45 @@ for (name, groups), ax in zip(income_groups.items(), axes):
 fig.tight_layout()
 plt.show()</code></pre></details>
 <figure class="experiment-figure"><a href="../reports/tabular/figures/income_vs_three_features.png"><img src="../reports/tabular/figures/income_vs_three_features.png" width="2382" height="624" alt="The share above $50,000 rises from 1.10% under age 25 to 39.69% at ages 45–54. These groups also differ in education and working hours." loading="lazy"></a><figcaption>The share above $50,000 rises from 1.10% under age 25 to 39.69% at ages 45–54. These groups also differ in education and working hours.</figcaption></figure>
+<h3>Income by age and education</h3><details class="cell" id="cell-14"><summary><span>In [14]</span> Measure associations</summary><pre tabindex="0"><code>corr = training_numeric.assign(income=y_train).corr(method="spearman")
+strength = pd.Series({
+    col: association(pd.crosstab(X_train[col].fillna("(missing)"), y_train).values, method="cramer")
+    for col in category_columns
+}).sort_values()
+age_band = income_groups["Age group"]
+edu_band = income_groups["Education years"]
+joint = y_train.groupby([age_band, edu_band], observed=True).agg(["mean", "size"])
+display(joint.round(3))
+
+def heatmap(ax, table, title, signed=False):
+    ax.imshow(table, cmap="RdBu_r" if signed else "Greens", vmin=-1 if signed else 0, vmax=1)
+    ax.set(xticks=range(len(table.columns)), yticks=range(len(table)), yticklabels=table.index, title=title)
+    ax.set_xticklabels(table.columns, rotation=45, ha="right")
+    for (row, col), value in np.ndenumerate(table.values):
+        label = f"{value:.2f}" if signed else f"{value:.1%}"
+        ax.text(col, row, label, ha="center", va="center", fontsize=9,
+                color="white" if abs(value) &gt; .55 else "black")
+
+fig, axes = plt.subplots(1, 3, figsize=(16, 6), layout="constrained")
+heatmap(axes[0], corr, "Spearman correlation")
+strength.plot.barh(ax=axes[1], color="#263e35", title="Cramér’s V with income")
+heatmap(axes[2], joint["mean"].unstack(), "Share above $50K by age and schooling")
+plt.show()
+rho = corr.income.drop("income")
+top = rho.abs().idxmax()
+print(f"Strongest numerical association: {top} (rho={rho[top]:.3f}).")
+print(f"Strongest categorical association: {strength.idxmax()} (V={strength.max():.3f}).")</code></pre></details>
+<figure class="experiment-figure"><a href="../reports/tabular/figures/associations.png"><img src="../reports/tabular/figures/associations.png" width="1713" height="679" alt="Education code leads numerical associations (ρ = 0.326). Relationship leads categorical associations (V = 0.456)." loading="lazy"></a><figcaption>Education code leads numerical associations (ρ = 0.326). Relationship leads categorical associations (V = 0.456).</figcaption></figure>
+<details class="cell" id="cell-15"><summary><span>In [15]</span> Check the education mapping</summary><pre tabindex="0"><code>mapping = X_train[["education", "education_num"]].drop_duplicates().sort_values("education_num")
+display(mapping)
+assert mapping.education.is_unique and mapping.education_num.is_unique</code></pre></details>
 </section>
 <section class="detail-section" id="approach">
 <span class="step-label">Step 04</span>
 <h2>Feature preparation</h2>
 <h3>Fit on training records</h3>
 <p>Logistic regression uses standardized numeric features and one-hot encoding. Boosting receives the numeric values in their original units and treats the encoded categories as categorical features.</p>
-<details class="cell" id="cell-14"><summary><span>In [14]</span> Fit the feature pipelines</summary><pre tabindex="0"><code>numeric_for_logistic = make_pipeline(SimpleImputer(strategy="median"), StandardScaler())
+<details class="cell" id="cell-16"><summary><span>In [16]</span> Fit the feature pipelines</summary><pre tabindex="0"><code>numeric_for_logistic = make_pipeline(SimpleImputer(strategy="median"), StandardScaler())
 categories_for_logistic = make_pipeline(
     SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore"),
 )
@@ -676,10 +733,11 @@ validation_boosting = boosting_preprocessor.transform(X_validation)
 
 print(f"Training columns after encoding: {train_logistic.shape[1]} for logistic regression")
 
-print(f"Training columns after encoding: {train_boosting.shape[1]} for boosting")</code></pre></details>
+print(f"Training columns after encoding: {train_boosting.shape[1]} for boosting")
+assert np.isfinite(train_boosting).all() and train_boosting.shape[1] == len(categorical_mask)</code></pre></details>
 <pre class="stream" tabindex="0">Training columns after encoding: 105 for logistic regression
 Training columns after encoding: 14 for boosting</pre>
-<details class="cell" id="cell-15"><summary><span>In [15]</span> Check imputation and scaling</summary><pre tabindex="0"><code>numeric_steps = logistic_preprocessor.named_transformers_["numeric"]
+<details class="cell" id="cell-17"><summary><span>In [17]</span> Check imputation and scaling</summary><pre tabindex="0"><code>numeric_steps = logistic_preprocessor.named_transformers_["numeric"]
 category_steps = logistic_preprocessor.named_transformers_["category"]
 
 imputed = numeric_steps["simpleimputer"].transform(training_numeric)
@@ -785,7 +843,7 @@ display(pd.DataFrame({
 </tr>
 </tbody>
 </table></div></details>
-<details class="cell" id="cell-16"><summary><span>In [16]</span> Plot scaled distributions</summary><pre tabindex="0"><code>fig, axes = plt.subplots(2, 3, figsize=(14, 7))
+<details class="cell" id="cell-18"><summary><span>In [18]</span> Plot scaled distributions</summary><pre tabindex="0"><code>fig, axes = plt.subplots(2, 3, figsize=(14, 7))
 
 for position, feature in enumerate(["age", "fnlwgt", "hours_per_week"]):
     column = numeric_columns.index(feature)
@@ -805,7 +863,7 @@ plt.show()</code></pre></details>
 <h2>Model selection</h2>
 <h3>Compare four classifiers</h3>
 <p>Validation macro-F1 determines the regularization setting for each logistic model and selects the classifier for error analysis.</p>
-<details class="cell" id="cell-17"><summary><span>In [17]</span> Tune logistic regression</summary><pre tabindex="0"><code>def tune_logistic(class_weight):
+<details class="cell" id="cell-19"><summary><span>In [19]</span> Tune logistic regression</summary><pre tabindex="0"><code>def tune_logistic(class_weight):
     '''Try the three C values and return the best fitted model and validation scores.'''
     classifiers = []
     scores = []
@@ -873,7 +931,7 @@ plt.show()</code></pre></details>
 </tbody>
 </table></div>
 <figure class="experiment-figure"><a href="../reports/tabular/figures/validation_C_search.png"><img src="../reports/tabular/figures/validation_C_search.png" width="1101" height="623" alt="Both logistic models reach their best validation macro-F1 at C = 10." loading="lazy"></a><figcaption>Both logistic models reach their best validation macro-F1 at C = 10.</figcaption></figure>
-<details class="cell" id="cell-18"><summary><span>In [18]</span> Fit histogram gradient boosting</summary><pre tabindex="0"><code>boosting = HistGradientBoostingClassifier(
+<details class="cell" id="cell-20"><summary><span>In [20]</span> Fit histogram gradient boosting</summary><pre tabindex="0"><code>boosting = HistGradientBoostingClassifier(
     max_iter=150,
     max_leaf_nodes=31,
     l2_regularization=1.0,
@@ -884,7 +942,7 @@ plt.show()</code></pre></details>
 
 with threadpool_limits(limits=4):
     boosting.fit(train_boosting, y_train)</code></pre></details>
-<details class="cell" id="cell-19"><summary><span>In [19]</span> Select a model</summary><pre tabindex="0"><code>logistic_name = "Logistic regression"
+<details class="cell" id="cell-21"><summary><span>In [21]</span> Select a model</summary><pre tabindex="0"><code>logistic_name = "Logistic regression"
 balanced_name = "Balanced logistic regression"
 boosting_name = "Histogram gradient boosting"
 models = {
@@ -894,10 +952,12 @@ models = {
     boosting_name: boosting,
 }
 
+preprocessors = dict.fromkeys(models, logistic_preprocessor)
+preprocessors[boosting_name] = boosting_preprocessor
 validation_scores = {}
 
 for name, model in models.items():
-    matrix = validation_boosting if name == boosting_name else validation_logistic
+    matrix = preprocessors[name].transform(X_validation)
     predicted = model.predict(matrix)
     validation_scores[name] = f1_score(y_validation, predicted, average="macro")
 
@@ -933,17 +993,111 @@ print(f"Selected model: {chosen_name}")</code></pre></details>
 </tbody>
 </table></div>
 <pre class="stream" tabindex="0">Selected model: Histogram gradient boosting</pre>
+<h3>Does a second education field help?</h3><details class="cell" id="cell-22"><summary><span>In [22]</span> Compare feature sets</summary><pre tabindex="0"><code>def engineer_features(frame):
+    return frame.assign(
+        capital_net=frame.capital_gain - frame.capital_loss,
+        has_capital_gain=frame.capital_gain.gt(0).astype(int),
+        has_capital_loss=frame.capital_loss.gt(0).astype(int),
+        log_capital_gain=np.log1p(frame.capital_gain),
+        age_group=pd.cut(frame.age, [0, 24, 34, 44, 54, 64, np.inf], labels=False),
+        overtime=frame.hours_per_week.gt(40).astype(int),
+        education_hours=frame.education_num * frame.hours_per_week,
+    )
+
+def ablation_score(train, valid):
+    cats = [col for col in category_columns if col in train]
+    nums = [col for col in train if col not in cats]
+    prep = ColumnTransformer([
+        ("numeric", SimpleImputer(strategy="median"), nums),
+        ("category", clone(categories_for_boosting), cats),
+    ])
+    estimator = clone(boosting).set_params(categorical_features=[False]*len(nums) + [True]*len(cats))
+    pipe = make_pipeline(prep, estimator).fit(train, y_train)
+    return f1_score(y_validation, pipe.predict(valid), average="macro")
+
+ablations = {"Both education fields": validation_scores[boosting_name]}
+with threadpool_limits(limits=4):
+    for field in ["education", "education_num"]:
+        ablations[f"Drop {field}"] = ablation_score(
+            X_train.drop(columns=field), X_validation.drop(columns=field))
+    ablations["Full + seven derived"] = ablation_score(
+        engineer_features(X_train), engineer_features(X_validation))
+ablation = pd.Series(ablations, name="Macro-F1").to_frame()
+ablation["Change"] = ablation["Macro-F1"] - ablation.iloc[0, 0]
+display(ablation.round(5))</code></pre></details>
+<p>Dropping the education label raises validation macro-F1 by 0.00341. Dropping the code barely changes it (+0.00009). The seven derived columns together gain 0.00175. These small differences on one split give little evidence of a reliable gain.</p><details class="cell" id="cell-23"><summary><span>In [23]</span> Check five training folds</summary><pre tabindex="0"><code>folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=split_seed)
+with threadpool_limits(limits=4):
+    cv_scores = cross_val_score(make_pipeline(clone(boosting_preprocessor), clone(boosting)),
+                                X_train, y_train, cv=folds, scoring="f1_macro", error_score="raise")
+print(cv_scores.round(4))
+print(f"Training CV macro-F1 {cv_scores.mean():.4f} ± {cv_scores.std(ddof=1):.4f} (sample SD)")</code></pre></details>
+<p>The reference model averages 0.8138 across folds (SD 0.0039). The ablation changes are small on this scale. A paired comparison across folds would be needed to assess their stability.</p><h3>Which settings improve validation scores?</h3><details class="cell" id="cell-24"><summary><span>In [24]</span> Compare 24 configurations</summary><pre tabindex="0"><code>grid = ParameterGrid(dict(learning_rate=[.05, .1], max_iter=[100, 150, 200],
+                          max_leaf_nodes=[15, 31], l2_regularization=[.1, 1.]))
+trials = []
+with threadpool_limits(limits=4):
+    for params in grid:
+        candidate = clone(boosting).set_params(**params).fit(train_boosting, y_train)
+        score = f1_score(y_validation, candidate.predict(validation_boosting), average="macro")
+        if not trials or score &gt; best_score:
+            best_score, tuned, best_params = score, candidate, params
+        trials.append(dict(**params, macro_f1=score))
+search_results = pd.DataFrame(trials)
+display(search_results.sort_values("macro_f1", ascending=False).head().round(5))
+print(best_params)
+fig, ax = plt.subplots(figsize=(8, 4))
+for keys, rows in search_results.groupby(["learning_rate", "max_leaf_nodes", "l2_regularization"]):
+    ax.plot(rows.max_iter, rows.macro_f1, marker="o", label=str(keys))
+ax.set(xlabel="Rounds", ylabel="Validation macro-F1", xticks=[100, 150, 200])
+ax.legend(title="Rate, leaves, L2", bbox_to_anchor=(1, 1))
+fig.tight_layout()
+plt.show()</code></pre></details>
+<figure class="experiment-figure"><a href="../reports/tabular/figures/grid.png"><img src="../reports/tabular/figures/grid.png" width="868" height="428" alt="With 200 rounds, 15 leaves, learning rate 0.10 and L2 penalty 0.10, validation macro-F1 reaches 0.8174. Changing only the penalty to 1.0 gives 0.8172, so the ranking is close." loading="lazy"></a><figcaption>With 200 rounds, 15 leaves, learning rate 0.10 and L2 penalty 0.10, validation macro-F1 reaches 0.8174. Changing only the penalty to 1.0 gives 0.8172, so the ranking is close.</figcaption></figure>
+<details class="cell" id="cell-25"><summary><span>In [25]</span> Select a threshold</summary><pre tabindex="0"><code>def decision_metrics(actual, predicted):
+    tn, fp, fn, tp = confusion_matrix(actual, predicted, labels=[0, 1]).ravel()
+    return {"Accuracy": accuracy_score(actual, predicted),
+            "Macro-F1": f1_score(actual, predicted, average="macro"),
+            "Precision": precision_score(actual, predicted, zero_division=0),
+            "Recall": recall_score(actual, predicted, zero_division=0),
+            "FP": fp, "FN": fn}
+
+valid_prob = tuned.predict_proba(validation_boosting)[:, 1]
+curve = pd.DataFrame.from_dict({
+    k / 100: decision_metrics(y_validation, valid_prob &gt; k / 100)
+    for k in range(10, 91)
+}, orient="index")
+threshold = max(curve.index, key=lambda t: (curve.at[t, "Macro-F1"], -abs(t - .5)))
+display(curve.loc[[.5, threshold]].round(4))
+ax = curve[["Macro-F1", "Precision", "Recall"]].plot(figsize=(8, 4))
+ax.axvline(threshold, ls="--", color="black", label=f"Selected {threshold:.2f}")
+ax.set(xlabel="Threshold", ylabel="Validation score", ylim=(0, 1))
+ax.legend()
+plt.show()</code></pre></details>
+<figure class="experiment-figure"><a href="../reports/tabular/figures/threshold.png"><img src="../reports/tabular/figures/threshold.png" width="760" height="413" alt="At 0.42 validation macro-F1 reaches 0.8240. Compared with 0.50, this rule misses 109 fewer positives and raises 119 more false alarms." loading="lazy"></a><figcaption>At 0.42 validation macro-F1 reaches 0.8240. Compared with 0.50, this rule misses 109 fewer positives and raises 119 more false alarms.</figcaption></figure>
+<details class="cell" id="cell-26"><summary><span>In [26]</span> Measure feature importance</summary><pre tabindex="0"><code>with threadpool_limits(limits=4):
+    perm = permutation_importance(tuned, validation_boosting, y_validation, scoring="f1_macro",
+                                  n_repeats=10, random_state=model_seed)
+importance = pd.DataFrame({"drop": perm.importances_mean, "sd": perm.importances_std},
+                          index=predictors).sort_values("drop")
+weights = pd.Series(logistic.coef_[0], index=logistic_preprocessor.get_feature_names_out())
+largest = weights.loc[weights.abs().nlargest(10).index].sort_values()
+fig, axes = plt.subplots(1, 2, figsize=(14, 5), layout="constrained")
+importance["drop"].plot.barh(ax=axes[0], xerr=importance.sd, color="#263e35")
+axes[0].set(title="Boosting on validation", xlabel="Mean decrease in macro-F1")
+largest.plot.barh(ax=axes[1], color=np.where(largest &gt; 0, "#263e35", "#b74c32"))
+axes[1].set(title="Logistic regression", xlabel="Coefficient")
+plt.show()
+display(importance.tail(5).iloc[::-1].round(4))</code></pre></details>
+<figure class="experiment-figure"><a href="../reports/tabular/figures/importance.png"><img src="../reports/tabular/figures/importance.png" width="1552" height="562" alt="Capital gain produces the largest mean decrease (0.0754), ahead of education (0.0443) and relationship (0.0441). The fitted model relies on education even though retraining without that column worked well. Retraining lets the trees use the numeric code instead." loading="lazy"></a><figcaption>Capital gain produces the largest mean decrease (0.0754), ahead of education (0.0443) and relationship (0.0441). The fitted model relies on education even though retraining without that column worked well. Retraining lets the trees use the numeric code instead.</figcaption></figure>
 </section>
 <section class="detail-section" id="results">
 <span class="step-label">Step 06</span>
 <h2>Test results</h2>
 <div class="results-scroll"><table class="rubric image-results"><caption>One fixed stratified split. Classifier settings are selected using validation macro-F1.</caption><thead><tr><th scope="col">Model</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th></tr></thead><tbody><tr><th scope="row">Majority baseline</th><td>76.06%</td><td>0.4320</td></tr><tr><th scope="row">Logistic regression</th><td>85.24%</td><td>0.7815</td></tr><tr><th scope="row">Balanced logistic regression</th><td>81.43%</td><td>0.7769</td></tr><tr><th scope="row">Histogram gradient boosting</th><td>87.48%</td><td>0.8185</td></tr></tbody></table></div><h3>Compare predictions</h3>
 <p>The four models use the same 7,317 test records. The curves show how performance changes as the classification threshold moves.</p>
-<details class="cell" id="cell-20"><summary><span>In [20]</span> Predict test labels</summary><pre tabindex="0"><code>X_test = features.loc[test_ids]
+<details class="cell" id="cell-27"><summary><span>In [27]</span> Predict test labels</summary><pre tabindex="0"><code>X_test = features.loc[test_ids]
 y_test = income.loc[test_ids]
 
-test_logistic = logistic_preprocessor.transform(X_test)
-test_boosting = boosting_preprocessor.transform(X_test)
+
 
 predictions = pd.DataFrame(index=test_ids)
 probabilities = pd.DataFrame(index=test_ids)
@@ -951,7 +1105,7 @@ test_rows = []
 class_scores = {}
 
 for name, model in models.items():
-    matrix = test_boosting if name == boosting_name else test_logistic
+    matrix = preprocessors[name].transform(X_test)
     predicted = model.predict(matrix)
     high_probability = model.predict_proba(matrix)[:, 1]
 
@@ -974,7 +1128,7 @@ for name, model in models.items():
         "ROC-AUC": roc_auc_score(y_test, high_probability),
         "Average precision": average_precision_score(y_test, high_probability),
     })</code></pre></details>
-<details class="cell" id="cell-21"><summary><span>In [21]</span> Compute test scores</summary><pre tabindex="0"><code>results = pd.DataFrame(test_rows).set_index("Model")
+<details class="cell" id="cell-28"><summary><span>In [28]</span> Compute test scores</summary><pre tabindex="0"><code>results = pd.DataFrame(test_rows).set_index("Model")
 display(results.round(4))
 
 per_class = pd.concat(class_scores, names=["Model", "Income"])
@@ -1117,7 +1271,7 @@ display(per_class.round(4))</code></pre></details>
 </tr>
 </tbody>
 </table></div></details>
-<details class="cell" id="cell-22"><summary><span>In [22]</span> Plot confusion matrices</summary><pre tabindex="0"><code>fig, axes = plt.subplots(2, 2, figsize=(11, 9))
+<details class="cell" id="cell-29"><summary><span>In [29]</span> Plot confusion matrices</summary><pre tabindex="0"><code>fig, axes = plt.subplots(2, 2, figsize=(11, 9))
 
 for name, ax in zip(models, axes.flat):
     matrix = confusion_matrix(y_test, predictions[name], labels=[0, 1])
@@ -1130,7 +1284,7 @@ fig.suptitle("Test confusion matrices")
 fig.tight_layout()
 plt.show()</code></pre></details>
 <figure class="experiment-figure"><a href="../reports/tabular/figures/test_confusion_matrices.png"><img src="../reports/tabular/figures/test_confusion_matrices.png" width="1551" height="1419" alt="The majority classifier misses every higher-income record. Boosting makes fewer false positives than either logistic model." loading="lazy"></a><figcaption>The majority classifier misses every higher-income record. Boosting makes fewer false positives than either logistic model.</figcaption></figure>
-<details class="cell" id="cell-23"><summary><span>In [23]</span> Compare models</summary><pre tabindex="0"><code>ax = results[["Test accuracy", "Test macro-F1"]].plot.bar(
+<details class="cell" id="cell-30"><summary><span>In [30]</span> Compare models</summary><pre tabindex="0"><code>ax = results[["Test accuracy", "Test macro-F1"]].plot.bar(
     figsize=(10, 4), rot=18, color=["#263e35", "#b74c32"],
 )
 ax.set(ylim=(0, 1), ylabel="Score", xlabel="", title="Test results by classifier")
@@ -1138,7 +1292,7 @@ ax.set(ylim=(0, 1), ylabel="Score", xlabel="", title="Test results by classifier
 ax.figure.tight_layout()
 plt.show()</code></pre></details>
 <figure class="experiment-figure"><a href="../reports/tabular/figures/test_model_comparison.png"><img src="../reports/tabular/figures/test_model_comparison.png" width="1582" height="623" alt="Histogram gradient boosting leads on test accuracy (87.48%) and macro-F1 (0.8185)." loading="lazy"></a><figcaption>Histogram gradient boosting leads on test accuracy (87.48%) and macro-F1 (0.8185).</figcaption></figure>
-<details class="cell" id="cell-24"><summary><span>In [24]</span> Plot precision–recall and ROC curves</summary><pre tabindex="0"><code>fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+<details class="cell" id="cell-31"><summary><span>In [31]</span> Plot precision–recall and ROC curves</summary><pre tabindex="0"><code>fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
 for name in models:
     precision, recall, _ = precision_recall_curve(y_test, probabilities[name])
@@ -1161,7 +1315,7 @@ fig.tight_layout()
 plt.show()</code></pre></details>
 <figure class="experiment-figure"><a href="../reports/tabular/figures/test_precision_recall_roc_curves.png"><img src="../reports/tabular/figures/test_precision_recall_roc_curves.png" width="1902" height="784" alt="Boosting ranks higher-income records most accurately, with average precision of 0.8334." loading="lazy"></a><figcaption>Boosting ranks higher-income records most accurately, with average precision of 0.8334.</figcaption></figure><h3>Class weighting</h3>
 <p>For higher incomes, weighting raises recall from 59.08% to 84.59%. Precision falls from 74.03% to 57.64%.</p>
-<details class="cell" id="cell-25"><summary><span>In [25]</span> Measure the effect of class weights</summary><pre tabindex="0"><code>tradeoff = results.loc[[logistic_name, balanced_name], ["Precision &gt;50K", "Recall &gt;50K"]]
+<details class="cell" id="cell-32"><summary><span>In [32]</span> Measure the effect of class weights</summary><pre tabindex="0"><code>tradeoff = results.loc[[logistic_name, balanced_name], ["Precision &gt;50K", "Recall &gt;50K"]]
 
 ax = tradeoff.plot.bar(figsize=(8, 4), color=["#263e35", "#b74c32"], rot=0)
 ax.set(ylim=(0, 1), xlabel="", ylabel="Score", title="Effect of class weighting")
@@ -1175,7 +1329,7 @@ plt.show()</code></pre></details>
 <h2>Prediction errors</h2>
 <h3>High-confidence mistakes</h3>
 <p>The first table shows lower-income records classified above $50,000. The second shows higher-income records that the model missed. P(&gt;50K) is the probability assigned to the higher-income class.</p>
-<details class="cell" id="cell-26"><summary><span>In [26]</span> Inspect individual errors</summary><pre tabindex="0"><code>errors = X_test.copy()
+<details class="cell" id="cell-33"><summary><span>In [33]</span> Inspect individual errors</summary><pre tabindex="0"><code>errors = X_test.copy()
 errors["actual income"] = y_test.map(dict(enumerate(income_labels)))
 errors["predicted income"] = predictions[chosen_name].map(dict(enumerate(income_labels)))
 errors["P(&gt;50K)"] = probabilities[chosen_name]
@@ -1375,7 +1529,7 @@ display(errors.groupby("outcome")[numeric_columns].median().round(2))</code></pr
 </tbody>
 </table></div></details><h3>Error rates by group</h3>
 <p>Histogram gradient boosting misses 589 higher-income cases and incorrectly predicts higher income for 327 others.</p>
-<details class="cell" id="cell-27"><summary><span>In [27]</span> Compare error rates</summary><pre tabindex="0"><code>errors["incorrect"] = errors["outcome"].ne("Correct")
+<details class="cell" id="cell-34"><summary><span>In [34]</span> Compare error rates</summary><pre tabindex="0"><code>errors["incorrect"] = errors["outcome"].ne("Correct")
 error_counts = errors["outcome"].value_counts()
 sex_errors = errors.groupby("sex")["incorrect"].agg(records="size", errors="sum", error_rate="mean")
 
@@ -1423,6 +1577,55 @@ plt.show()</code></pre></details>
 </table></div>
 <figure class="experiment-figure"><a href="../reports/tabular/figures/selected_model_error_analysis.png"><img src="../reports/tabular/figures/selected_model_error_analysis.png" width="1741" height="625" alt="The error rate is 6.16% for records marked Female and 15.70% for records marked Male. The groups have different income distributions." loading="lazy"></a><figcaption>The error rate is 6.16% for records marked Female and 15.70% for records marked Male. The groups have different income distributions.</figcaption></figure>
 <div class="small-links"><a class="text-link" href="../reports/tabular/notebook-evidence/metrics.json">Measured results ↗</a></div></section>
+<section class="detail-section" id="extension">
+<h2>08 · Threshold comparison</h2>
+<p>The four models above are the reference experiment. The extension uses the same 14 inputs and a previously examined test set. Treat the small gains as exploratory.</p>
+<details class="cell" id="cell-35"><summary><span>In [35]</span> Compare the frozen decision rules</summary><pre tabindex="0"><code>test_prob = tuned.predict_proba(boosting_preprocessor.transform(X_test))[:, 1]
+tuned_predictions = test_prob &gt; threshold
+rules = {name: predictions[name] for name in [logistic_name, balanced_name, boosting_name]}
+rules["Tuned at 0.50"] = test_prob &gt; .5
+rules[f"Tuned at {threshold:.2f} (selected)"] = tuned_predictions
+comparison = pd.DataFrame({name: decision_metrics(y_test, pred) for name, pred in rules.items()}).T
+display(comparison.round(4))</code></pre></details>
+<div class="results-scroll"><table class="rubric image-results">
+<caption>Boosting on 7,317 test records</caption>
+<thead><tr><th scope="col">Rule</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">FP</th><th scope="col">FN</th></tr></thead>
+<tbody><tr><th scope="row">Reference</th><td>87.48%</td><td>0.8185</td><td>78.05%</td><td>66.38%</td><td>327</td><td>589</td></tr>
+<tr><th scope="row">Tuned · 0.50</th><td>87.70%</td><td>0.8213</td><td>78.78%</td><td>66.55%</td><td>314</td><td>586</td></tr>
+<tr><th scope="row">Tuned · 0.42</th><td>87.15%</td><td>0.8225</td><td>73.63%</td><td>72.20%</td><td>453</td><td>487</td></tr></tbody></table></div>
+<p>At 0.50 the tuned model has the highest test accuracy (87.70%). Lowering its threshold to 0.42 catches 99 additional positives at the cost of 139 extra false positives. Balanced logistic regression still has the highest recall (84.59%).</p><details class="cell" id="cell-36"><summary><span>In [36]</span> Check subgroup errors</summary><pre tabindex="0"><code>audit = X_test[["sex", "education_num"]].copy()
+audit["age band"] = pd.cut(X_test.age, [0, 24, 34, 44, 54, 64, np.inf],
+                           labels=age_band.cat.categories)
+audit["schooling"] = pd.cut(X_test.education_num, [0, 8, 12, 16], labels=edu_band.cat.categories)
+audit["actual"] = y_test
+audit["positive"] = tuned_predictions
+audit["fp"] = audit.positive &amp; y_test.eq(0)
+audit["fn"] = ~audit.positive &amp; y_test.eq(1)
+
+def audit_groups(field):
+    grouped = audit.groupby(field, observed=True)
+    counts = grouped[["actual", "positive", "fp", "fn"]].sum()
+    n = grouped.size()
+    tp = counts.actual - counts.fn
+    return pd.DataFrame({
+        "n": n, "Share &gt;50K": counts.actual / n, "Error": (counts.fp + counts.fn) / n,
+        "Precision": tp / counts.positive, "Recall": tp / counts.actual,
+        "FPR": counts.fp / (n - counts.actual), "FNR": counts.fn / counts.actual,
+    })
+
+groups = pd.concat({field: audit_groups(field) for field in ["sex", "age band", "schooling"]})
+display(groups.round(4))
+fig, axes = plt.subplots(1, 2, figsize=(12, 4), layout="constrained")
+groups[["FPR", "FNR"]].droplevel(0).plot.barh(ax=axes[0], color=["#263e35", "#b74c32"])
+axes[0].set(xlabel="Test error rate", title="Tuned boosting by group")
+for kind, color in [("fp", "#263e35"), ("fn", "#b74c32")]:
+    axes[1].hist(test_prob[audit[kind]], bins=np.linspace(0, 1, 31), alpha=.8, color=color, label=kind.upper())
+axes[1].axvline(threshold, color="black", ls="--")
+axes[1].set(xlabel="Predicted probability above $50K", ylabel="Errors", title="Scores for incorrect decisions")
+axes[1].legend()
+plt.show()</code></pre></details>
+<figure class="experiment-figure"><a href="../reports/tabular/figures/subgroups.png"><img src="../reports/tabular/figures/subgroups.png" width="1332" height="452" alt="Among records under 25, only 15 of 1,256 are positive. Missing 12 gives an 80% false negative rate despite just 0.96% overall error. The Female group has lower overall error but higher FNR than the Male group (33.33% versus 26.91%). These rates describe this sample only." loading="lazy"></a><figcaption>Among records under 25, only 15 of 1,256 are positive. Missing 12 gives an 80% false negative rate despite just 0.96% overall error. The Female group has lower overall error but higher FNR than the Male group (33.33% versus 26.91%). These rates describe this sample only.</figcaption></figure>
+</section>
 <section class="detail-section" id="requirements"><h2>Dataset requirements</h2><div class="specs"><div class="spec"><strong>2,000+</strong><span>samples</span></div><div class="spec"><strong>10+</strong><span>columns</span></div><div class="spec"><strong>Mixed</strong><span>feature types</span></div></div><ul><li><strong>Missing values</strong> for practicing missing-data analysis and treatment.</li><li><strong>Categorical columns</strong> suitable for encoding.</li><li><strong>Numerical columns</strong> suitable for scaling.</li><li>Challenging characteristics, such as imbalance or outliers, are encouraged.</li></ul><p class="source-note">Source: course assignment brief v4.0, section 4.2. These are minimum requirements, not completed dataset statistics.</p></section>
 <section class="detail-section" id="deliverables"><h2>Notebook and report</h2><div class="deliverable-row"><div><strong>Notebook</strong><p>Data inspection, preprocessing, model fitting and evaluation.</p></div><div data-resource="notebook" data-label="Open notebook ↗"><a class="text-link" href="https://github.com/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/tabular.ipynb">Open notebook ↗</a></div></div><div class="deliverable-row"><div><strong>PDF report</strong><p>Methods, measured findings and limitations.</p></div><div data-resource="report" data-label="Read report ↗"><a class="text-link" href="../reports/tabular/tabular.pdf">Read report ↗</a></div></div><div class="deliverable-row"><div><strong>Presentation video</strong></div><div data-resource="video" data-label="Watch presentation ↗"><span class="pending">Not yet published</span></div></div><div class="small-links"><a class="text-link" href="https://colab.research.google.com/github/dathuynh1108/CO5177-PFDAV/blob/main/notebooks/tabular.ipynb">Open in Colab ↗</a></div></section>
 <section class="detail-section" id="team"><h2 data-group-name>CTG</h2><div class="detail-members"><div>Huỳnh Thành Đạt<small>2570161 · 50% contribution</small></div><div>Lương Minh Duy<small>2570083 · 50% contribution</small></div></div><div class="small-links"><a class="text-link" href="../index.html#team">Project members ↗</a><a class="text-link" href="../requirements.html">Full assignment brief ↗</a></div></section>
