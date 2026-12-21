@@ -17,14 +17,14 @@
 \CourseAbstract{
 Thực nghiệm dự đoán thu nhập trên 50.000 USD mỗi năm từ 14 thuộc tính trong UCI Adult. Sau khi loại các bản ghi trùng và nhóm có nhãn mâu thuẫn, dữ liệu được chia thành ba tập. Bốn cấu hình so sánh gồm dự đoán lớp đa số, logistic regression thường, logistic regression cân bằng lớp và histogram gradient boosting.
 
-Histogram gradient boosting đạt độ chính xác 87,48\% và macro-F1 0,8185 trên 7.317 mẫu test. Trọng số cân bằng lớp làm tăng recall của logistic regression đối với nhóm thu nhập cao, đồng thời tăng số dự đoán dương tính giả.
+Histogram gradient boosting gốc đạt độ chính xác 87,48\% và macro-F1 0,8185 trên 7.317 mẫu test. Sau tinh chỉnh, ngưỡng 0,42 cho macro-F1 test 0,8225 và accuracy 87,15\%. Trọng số cân bằng lớp làm tăng recall của logistic regression đối với nhóm thu nhập cao, đồng thời tăng số dự đoán dương tính giả.
 }
 
 \CourseOverview{
 Dữ liệu & UCI Adult với 14 thuộc tính số và phân loại.\\
 Tiền xử lý & Loại trùng trước khi chia tập, điền giá trị thiếu và mã hóa thuộc tính phân loại.\\
 Đối chứng & Dự đoán lớp đa số, logistic regression và histogram gradient boosting.\\
-Kết quả chính & Histogram gradient boosting đạt độ chính xác 87,48\% và macro-F1 0,8185 trên 7.317 mẫu test.\\
+Kết quả chính & Histogram gradient boosting gốc đạt độ chính xác 87,48\% và macro-F1 0,8185 trên 7.317 mẫu test. Sau tinh chỉnh, ngưỡng 0,42 cho macro-F1 test 0,8225 và accuracy 87,15\%.\\
 }
 
 \CourseContents
@@ -211,11 +211,47 @@ Confusion matrix được bổ sung bằng phân tích số lỗi của histogra
 \caption{Số dự đoán đúng/sai của histogram gradient boosting và tỷ lệ lỗi theo giới tính được ghi nhận trên test. Tỷ lệ quan sát là 6,16\% ở nữ và 15,70\% ở nam; kết quả không tách riêng ảnh hưởng của thành phần nhóm.}
 \label{fig:error-analysis}
 \end{figure}
+\section{Thử nghiệm đặc trưng và kiểm định chéo}
+Trên tập huấn luyện, mã học vấn có tương quan hạng Spearman mạnh nhất trong các biến số với nhãn thu nhập (0,326). Trong các biến phân loại, quan hệ trong gia đình có hệ số V của Cramér cao nhất (0,456). Hai thước đo phản ánh các dạng liên hệ khác nhau.
+
+Mỗi nhãn học vấn ứng với một mã duy nhất. Nhóm giữ nguyên cấu hình boosting gốc và huấn luyện lại sau mỗi lần bỏ một cột. Một thử nghiệm riêng bổ sung chênh lệch lãi và lỗ, hai chỉ báo có lãi và có lỗ, logarit của một cộng lãi vốn, nhóm tuổi, chỉ báo làm trên 40 giờ và tích giữa mã học vấn với số giờ làm.
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}\toprule
+Tập thuộc tính & Macro-F1 validation\\\midrule
+14 thuộc tính gốc & 0,81465\\
+Bỏ nhãn học vấn, giữ mã số & 0,81806\\
+Bỏ mã số, giữ nhãn học vấn & 0,81474\\
+14 thuộc tính gốc và 7 thuộc tính mới & 0,81641\\\bottomrule
+\end{tabular}
+\end{center}
+
+Kiểm định chéo phân tầng 5 phần trên tập huấn luyện cho macro-F1 trung bình 0,8138 và độ lệch chuẩn mẫu 0,0039 với cấu hình gốc. Mỗi lượt học lại các bước tiền xử lý. Mức tăng khi bỏ nhãn học vấn là 0,00341 trên validation. Cần so sánh theo cặp trên nhiều lần chia để biết lợi ích này có ổn định hay không.
+
+\section{Tinh chỉnh mô hình và ngưỡng quyết định}
+Để tách tác động của siêu tham số, nhóm giữ 14 thuộc tính gốc và thử 24 tổ hợp. Cấu hình dẫn đầu có 200 vòng, tối đa 15 lá, tốc độ học 0,10 và hệ số phạt L2 là 0,10. Khi quét ngưỡng từ 0,10 đến 0,90 với bước 0,01, macro-F1 validation tăng từ 0,8174 ở ngưỡng 0,50 lên 0,8240 ở ngưỡng 0,42.
+
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Cấu hình & Accuracy & Macro-F1 & Recall & FP & FN\\\midrule
+Gốc & 87,48\% & 0,8185 & 66,38\% & 327 & 589\\
+Tinh chỉnh, ngưỡng 0,50 & 87,70\% & 0,8213 & 66,55\% & 314 & 586\\
+Tinh chỉnh, ngưỡng 0,42 & 87,15\% & 0,8225 & 72,20\% & 453 & 487\\\bottomrule
+\end{tabular}
+\end{center}
+Trên 7.317 bản ghi test, hạ ngưỡng cho cùng mô hình đã tinh chỉnh giúp phát hiện thêm 99 trường hợp thu nhập cao, đồng thời tăng 139 cảnh báo sai. Precision giảm từ 78,78\% xuống 73,63\%. Trong nhóm dưới 25 tuổi, mô hình ở ngưỡng 0,42 bỏ sót 12 trên 15 trường hợp thu nhập cao dù tỷ lệ sai chung chỉ là 0,96\%. Số trường hợp dương tính ít khiến tỷ lệ này dễ dao động.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{figures/importance.png}
+\caption{Bên trái là mức giảm macro-F1 validation khi hoán vị từng cột 10 lần ở ngưỡng 0,50. Lãi vốn dẫn đầu (0,0754). Bên phải là các hệ số logistic có độ lớn cao nhất.}
+\end{figure}
+Hoán vị nhãn học vấn làm giảm macro-F1 trung bình 0,0443. Khi huấn luyện lại từ đầu mà thiếu cột này, cây có thể tận dụng mã số học vấn. Hai phép thử đo hai khía cạnh khác nhau của vai trò thuộc tính.
+
 \chapter{Kết luận và giới hạn}
 \section{Kết luận}
-Trên toàn bộ dữ liệu sau làm sạch và split đã cố định, histogram gradient boosting đạt kết quả cao nhất trong các cấu hình được khảo sát. Logistic regression cân bằng lớp tăng recall của nhóm thu nhập cao nhưng giảm precision và accuracy. Vì vậy, lựa chọn trọng số lớp cần gắn với mức chấp nhận bỏ sót và dự đoán dương tính giả của bài toán.
+Trong bốn cấu hình gốc, histogram gradient boosting dẫn đầu. Sau tinh chỉnh, ngưỡng 0,42 cho macro-F1 test cao nhất (0,8225), còn ngưỡng 0,50 cho accuracy cao nhất (87,70\%). Logistic regression cân bằng lớp tăng recall của nhóm thu nhập cao nhưng giảm precision và accuracy. Vì vậy, lựa chọn trọng số lớp cần gắn với mức chấp nhận bỏ sót và dự đoán dương tính giả của bài toán.
 \section{Giới hạn}
-Thực nghiệm dùng một cách chia dữ liệu và một seed, với phạm vi siêu tham số hẹp. Kết quả xác định cấu hình tốt nhất trong phép so sánh này, chưa cho biết độ biến thiên khi chia dữ liệu hoặc huấn luyện lại.
+Kiểm định chéo chỉ áp dụng cho cấu hình gốc. Phần mở rộng chọn cả siêu tham số và ngưỡng trên cùng tập validation, rồi dùng lại tập test đã xem ở thí nghiệm trước. Cần kiểm chứng mức tăng nhỏ trên dữ liệu độc lập.
 
 Adult dựa trên điều tra năm 1994, nên khó áp dụng trực tiếp cho thu nhập hiện nay. Dữ liệu cũng không có mã hộ gia đình để tách các bản ghi cùng hộ. Fnlwgt được dùng làm thuộc tính dự đoán, không làm trọng số mẫu; do đó, các chỉ số đánh giá các bản ghi test thay vì ước lượng cho toàn bộ dân số.
 

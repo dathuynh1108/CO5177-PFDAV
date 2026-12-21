@@ -15,7 +15,7 @@
   {tháng 12 năm 2026}
 
 \CourseAbstract{
-Báo cáo tổng hợp ba nghiên cứu phân loại của nhóm CTG. Trên UCI Adult, histogram gradient boosting đạt 87,48\% độ chính xác và 0,8185 macro-F1. Trên VietnamNet, PhoBERT Base v2 đạt 91,82\% accuracy và 0,9105 macro-F1 trên tập test. Trên Food-101, fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại.
+Báo cáo tổng hợp ba nghiên cứu phân loại của nhóm CTG. Trên UCI Adult, boosting sau tinh chỉnh ở ngưỡng 0,42 đạt 87,15\% độ chính xác và 0,8225 macro-F1. Trên VietnamNet, PhoBERT Base v2 đạt 91,82\% accuracy và 0,9105 macro-F1 trên tập test. Trên Food-101, fine-tuning \code{layer4} đạt accuracy 78,06\% và macro-F1 0,7795, so với 61,64\% và 0,6126 khi chỉ học đầu phân loại.
 
 Trong thí nghiệm Text, checkpoint được chọn theo macro-F1 trên tập validation. Thí nghiệm Image giữ riêng tập test gốc của Food-101 và chọn checkpoint bằng macro-F1 trên validation.
 }
@@ -48,7 +48,9 @@ Histogram gradient boosting & 87,48 & 0,8185\\\bottomrule
 \caption{Accuracy và macro-F1 của bốn mô hình trên 7.317 bản ghi test của Adult, với model seed 42.}
 \end{table}
 
-Gradient boosting tăng 2,24 điểm phần trăm độ chính xác so với logistic regression. Khi thêm trọng số cân bằng lớp, logistic regression nhận ra nhiều bản ghi thu nhập trên 50.000 USD hơn. Recall tăng từ 59,08\% lên 84,59\% và precision giảm từ 74,03\% xuống 57,64\%. Đây là sự đánh đổi giữa bỏ sót lớp ít mẫu và dự đoán nhầm vào lớp đó. Dữ liệu điều tra năm 1994 giới hạn khả năng áp dụng kết quả cho phân bố thu nhập hiện nay.
+Trong phần mở rộng, nhóm thử 24 cấu hình rồi chọn ngưỡng theo macro-F1 validation. Trên cùng tập test đã xem trước đó, hạ ngưỡng mô hình tinh chỉnh từ 0,50 xuống 0,42 giúp giảm 99 ca bỏ sót và tăng 139 cảnh báo sai. Macro-F1 tăng từ 0,8213 lên 0,8225, accuracy giảm từ 87,70\% xuống 87,15\%. Cần dữ liệu độc lập để kiểm chứng mức tăng này.
+
+Gradient boosting gốc tăng 2,24 điểm phần trăm độ chính xác so với logistic regression. Khi thêm trọng số cân bằng lớp, logistic regression nhận ra nhiều bản ghi thu nhập trên 50.000 USD hơn. Recall tăng từ 59,08\% lên 84,59\% và precision giảm từ 74,03\% xuống 57,64\%. Đây là sự đánh đổi giữa bỏ sót lớp ít mẫu và dự đoán nhầm vào lớp đó. Dữ liệu điều tra năm 1994 giới hạn khả năng áp dụng kết quả cho phân bố thu nhập hiện nay.
 
 \section{Text — Phân loại chuyên mục VietnamNet}
 Bộ \href{https://huggingface.co/datasets/dathuynh1108/vietnamnet-news}{VietnamNet News} được công bố trên kho Hugging Face của học viên Huỳnh Thành Đạt. Các bài báo được thu thập bằng crawling từ các trang công khai của VietnamNet. Dữ liệu lưu trong 19 tệp Parquet; mỗi bản ghi có tiêu đề, nội dung, URL và nhãn chuyên mục. Từ 212.705 bản ghi nguồn, các bước kiểm tra loại 1.167 tiêu đề rỗng, 3.636 bản ghi thuộc nhóm trùng có nhãn mâu thuẫn và 527 bản ghi trùng còn lại. Toàn bộ 207.375 bài hợp lệ thuộc 19 chuyên mục được giữ để mô hình hóa, không lấy mẫu giới hạn theo lớp.
